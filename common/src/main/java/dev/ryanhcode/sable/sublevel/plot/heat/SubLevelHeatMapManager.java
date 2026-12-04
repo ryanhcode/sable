@@ -131,8 +131,16 @@ public class SubLevelHeatMapManager {
                             if (this.subLevelSplits.containsKey(p2.asLong())) {
                                 final int otherIndex = this.splitIndexMap.getInt(this.subLevelSplits.get(p2.asLong()));
                                 if (currentIndex != otherIndex) {
-                                    // two different floodfills have collided, sacrifice the index mapping of the other one
-                                    this.splitIndexMap.set(this.subLevelSplits.get(p2.asLong()), currentIndex);
+                                    // two different floodfills have collided, sacrifice the index mapping of the other one.
+
+                                    // Redirect every index that resolves to the other flood, not only the one stored at p2.
+                                    // Blocks of that flood can carry an older index that already pointed to it, and would
+                                    // otherwise stay behind and be split off as their own sub-level.
+                                    for (int i = 0; i < this.splitIndexMap.size(); i++) {
+                                        if (this.splitIndexMap.getInt(i) == otherIndex) {
+                                            this.splitIndexMap.set(i, currentIndex);
+                                        }
+                                    }
                                 }
                             }
                             if (this.heatMapContains(p2)) {
