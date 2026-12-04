@@ -203,6 +203,15 @@ public class SubLevelHeatMapManager {
     }
 
     private void split() {
+        // A position can be cleared into a flood and then become air before the split runs.
+        // Counting it would make a group look bigger than the blocks it still has,
+        // so the whole-sublevel checks below fail against solidCount and the whole sublevel gets remade
+        for (final Iterator<Long> it = this.subLevelSplits.keySet().iterator(); it.hasNext(); ) {
+            if (!this.isSolidAt(BlockPos.of(it.next()))) {
+                it.remove();
+            }
+        }
+
         final Int2ObjectMap<List<BlockPos>> newSubLevelBlocks = new Int2ObjectOpenHashMap<>();
         for (final long l : this.subLevelSplits.keySet()) {
             final int splitIndex = this.splitIndexMap.get(this.subLevelSplits.get(l));
