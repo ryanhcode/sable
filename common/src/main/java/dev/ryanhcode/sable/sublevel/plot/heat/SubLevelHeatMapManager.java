@@ -273,14 +273,18 @@ public class SubLevelHeatMapManager {
 
         this.initialized = false;
         this.splitComplete = false;
-        this.solidCount = 0;
 
         this.newStarts.clear();
         this.floodfill.clear();
         this.removed.clear();
 
         blocks.forEach(this::heatMapRemove);
+
+        // Only the heat is rebuilt, the blocks stay, so keep the count. The groups split off after this
+        // still subtract their blocks when they move out, so resetting it here would count them out twice.
+        final int solidCount = this.solidCount;
         blocks.forEach(this::onSolidAdded);
+        this.solidCount = solidCount;
     }
 
     private boolean isSolidAt(final BlockPos blockPos) {
