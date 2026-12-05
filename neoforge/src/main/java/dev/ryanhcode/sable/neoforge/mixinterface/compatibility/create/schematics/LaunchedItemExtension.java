@@ -1,0 +1,7 @@
+package dev.ryanhcode.sable.neoforge.mixinterface.compatibility.create.schematics;
+
+import net.minecraft.world.level.Level;
+
+public interface LaunchedItemExtension {
+    void sable$setLevel(Level level);
+}
