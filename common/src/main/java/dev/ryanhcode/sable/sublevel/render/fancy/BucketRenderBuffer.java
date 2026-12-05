@@ -24,6 +24,7 @@ public class BucketRenderBuffer implements NativeResource {
 
     private int size;
     private int maxSize;
+    private int generation;
     private BitSet closedBuckets;
 
     public BucketRenderBuffer(final StagingBuffer stagingBuffer) {
@@ -52,6 +53,7 @@ public class BucketRenderBuffer implements NativeResource {
     }
 
     public void clear() {
+        this.generation++;
         this.size = 0;
         if (this.maxSize > DEFAULT_MAX_QUADS) {
             RenderSystem.glBindBuffer(GL_ARRAY_BUFFER, this.buffer);
@@ -88,11 +90,16 @@ public class BucketRenderBuffer implements NativeResource {
 
         this.closedBuckets.set(fromIndex, toIndex + 1);
         this.size += quadCount;
-        return new Slice(this, fromIndex, quadCount);
+        return new Slice(this, fromIndex, quadCount, this.generation);
     }
 
     public void free(final Slice slice) {
         if (slice.closed) {
+            return;
+        }
+
+        if (slice.generation != this.generation) {
+            slice.closed = true;
             return;
         }
 
@@ -120,12 +127,14 @@ public class BucketRenderBuffer implements NativeResource {
         private final BucketRenderBuffer renderBuffer;
         private final int offset;
         private final int length;
+        private final int generation;
         private boolean closed;
 
-        private Slice(final BucketRenderBuffer renderBuffer, final int offset, final int length) {
+        private Slice(final BucketRenderBuffer renderBuffer, final int offset, final int length, final int generation) {
             this.renderBuffer = renderBuffer;
             this.offset = offset;
             this.length = length;
+            this.generation = generation;
         }
 
         public long write() {
