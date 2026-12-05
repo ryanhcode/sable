@@ -47,6 +47,7 @@ public class SubLevelTrackingSystem implements SubLevelObserver {
     private final Set<UUID> currentlyUpdatingPlayers = new ObjectOpenHashSet<>();
     private final Set<UUID> pluginNeededPlayers = new ObjectOpenHashSet<>();
     private final List<SubLevelTrackingPlugin> plugins = new ObjectArrayList<>();
+    private final Map<UUID, ServerPlayer> levelPlayers = new Object2ObjectOpenHashMap<>();
     private int interpolationTick;
     private long lastSendMs = -1;
 
@@ -136,6 +137,11 @@ public class SubLevelTrackingSystem implements SubLevelObserver {
 
     @Override
     public void tick(final SubLevelContainer container) {
+        this.levelPlayers.clear();
+        for (final ServerPlayer player : this.level.players()) {
+            this.levelPlayers.put(player.getUUID(), player);
+        }
+        
         for (final SubLevel subLevel : this.additionQueue) {
             // If the sub-level has been removed before we could even send it to clients, skip it
             if (subLevel.isRemoved()) {
@@ -153,7 +159,7 @@ public class SubLevelTrackingSystem implements SubLevelObserver {
             final SubLevel splitFromSubLevel = splitFromSubLevelID != null ? container.getSubLevel(splitFromSubLevelID) : null;
 
             for (final UUID uuid : tracking) {
-                final ServerPlayer player = (ServerPlayer) this.level.getPlayerByUUID(uuid);
+                final ServerPlayer player = this.levelPlayers.get(uuid);
 
                 if (player == null) {
                     throw new IllegalStateException("Player not found immediately after tracking initializes");
@@ -189,7 +195,7 @@ public class SubLevelTrackingSystem implements SubLevelObserver {
             while (iter.hasNext()) {
                 final UUID uuid = iter.next();
 
-                final ServerPlayer player = (ServerPlayer) this.level.getPlayerByUUID(uuid);
+                final ServerPlayer player = this.levelPlayers.get(uuid);
 
                 if (player == null) {
                     // player has been removed
@@ -283,7 +289,7 @@ public class SubLevelTrackingSystem implements SubLevelObserver {
             }
 
             for (final UUID uuid : tracking) {
-                final ServerPlayer player = (ServerPlayer) this.level.getPlayerByUUID(uuid);
+                final ServerPlayer player = this.levelPlayers.get(uuid);
 
                 if (player == null) {
                     continue;
@@ -317,7 +323,7 @@ public class SubLevelTrackingSystem implements SubLevelObserver {
         while (currentlyUpdatingIter.hasNext()) {
             final UUID uuid = currentlyUpdatingIter.next();
 
-            final ServerPlayer player = (ServerPlayer) this.level.getPlayerByUUID(uuid);
+            final ServerPlayer player = this.levelPlayers.get(uuid);
             if (player == null) {
                 currentlyUpdatingIter.remove();
                 continue;
@@ -341,7 +347,7 @@ public class SubLevelTrackingSystem implements SubLevelObserver {
 
         for (final Map.Entry<UUID, List<SubLevelUpdateTicket>> entry : movementUpdates.entrySet()) {
             final UUID uuid = entry.getKey();
-            final ServerPlayer player = (ServerPlayer) this.level.getPlayerByUUID(uuid);
+            final ServerPlayer player = this.levelPlayers.get(uuid);
 
             final List<SubLevelUpdateTicket> toUpdate = entry.getValue();
             final List<ClientboundSableSnapshotDualPacket.Entry> entries = new ObjectArrayList<>();
