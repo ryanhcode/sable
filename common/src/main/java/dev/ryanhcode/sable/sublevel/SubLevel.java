@@ -37,10 +37,11 @@ public abstract class SubLevel implements SubLevelAccess {
     protected final Pose3d lastPose;
 
     /**
-     * The logical pose updated at the beginning of every tick
-     * Should not change for the remaining duration of a tick
+     * A snapshot of this sub-level's logical pose,
+     * updated at the beginning of each server tick
+     * Intended for reads from server worker threads
      */
-    protected final Pose3d tickPose;
+    protected volatile Pose3d tickPose;
 
     /**
      * The global bounding box of this sub-level.
@@ -128,7 +129,7 @@ public abstract class SubLevel implements SubLevelAccess {
      */
     @ApiStatus.Internal
     public void updateTickPose() {
-        this.tickPose.set(this.pose);
+        this.tickPose = new Pose3d(pose);
     }
 
     /**
@@ -176,8 +177,7 @@ public abstract class SubLevel implements SubLevelAccess {
     }
 
     /**
-     * @return the pose of this sub-level from the previous tick
-     * updated at the beginning of every tick
+     * @return the logical pose snapshot captured at the beginning of the current server tick.
      */
     public Pose3dc tickPose() {
         return this.tickPose;
