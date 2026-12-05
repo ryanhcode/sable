@@ -222,8 +222,6 @@ public class SubLevelPhysicsSystem implements SubLevelObserver {
         this.ticketManager.update(this.level, container, this, this.pipeline, 1.0 / 20.0);
 
         for (final ServerSubLevel subLevel : container.getAllSubLevels()) {
-            subLevel.updateLastPose();
-            System.out.println("UPDATE LAST POSE " + subLevel.getUniqueId());
             for (final BlockEntitySubLevelActor actor : subLevel.getPlot().getBlockEntityActors()) {
                 actor.sable$tick(subLevel);
             }

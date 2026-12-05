@@ -85,9 +85,6 @@ public abstract class ServerLevelMixin extends Level {
         final ServerSubLevelContainer plotContainer = SubLevelContainer.getContainer((ServerLevel) (Object) this);
         assert plotContainer != null : "SubLevelContainer is null when ticking";
 
-        System.out.println("TICK " + ((ServerLevel) (Object) this).dimension().location());
-        
-
         if (runNormally) {
             plotContainer.tick();
         }

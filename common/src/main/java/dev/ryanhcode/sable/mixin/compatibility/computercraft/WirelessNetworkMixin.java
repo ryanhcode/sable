@@ -6,7 +6,6 @@ import dan200.computercraft.shared.peripheral.modem.wireless.WirelessNetwork;
 import dev.ryanhcode.sable.Sable;
 import net.minecraft.world.phys.Vec3;
 
-import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,12 +19,9 @@ public class WirelessNetworkMixin {
 
         var level = packetReceiver.getLevel();
 
-        final Vector3dc globalA = Sable.HELPER.projectOutOfSubLevelLastPose(level, a, new Vector3d());
-        final Vector3dc globalB = Sable.HELPER.projectOutOfSubLevelLastPose(level, b, new Vector3d());
-        System.out.println("calculated distance: " + globalA.distanceSquared(globalB));
+        final Vector3dc globalA = Sable.HELPER.projectOutOfSubLevelLastPose(level, a);
+        final Vector3dc globalB = Sable.HELPER.projectOutOfSubLevelLastPose(level, b);
+        
         return globalA.distanceSquared(globalB);
-
-        // return Sable.HELPER.distanceSquaredWithSubLevels(packetReceiver.getLevel(), a, b);
     }
-
 }

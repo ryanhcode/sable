@@ -204,19 +204,14 @@ public class ActiveSableCompanion implements SableCompanion {
         return JOMLConversion.toMojang(pose.transformPosition(JOMLConversion.toJOML(pos)));
     }
 
-    public Vector3dc projectOutOfSubLevelLastPose(final Level level, final Vec3 pos, final Vector3d dest) {
+    public Vector3dc projectOutOfSubLevelLastPose(final Level level, final Vec3 pos) {
         final SubLevel subLevel = this.getContaining(level, pos);
-
         final Vector3d pose = JOMLConversion.toJOML(pos);
 
         if (subLevel == null) return pose;
 
-        System.out.println("PROJECTING: " + subLevel.getUniqueId() + " last: " + subLevel.lastPose().position() + " logical: " + subLevel.logicalPose().position());
-
-
-        return subLevel.lastPose().transformPosition(pose, dest);
+        return subLevel.lastPose().transformPosition(pose);
     }
-
 
     @Override
     public @Nullable <T, S extends SubLevelAccess> T runIncludingSubLevels(final Level level, final Vec3 origin, final boolean shouldCheckOrigin, @Nullable final S subLevel, final BiFunction<S, BlockPos, T> converter) {
