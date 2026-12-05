@@ -22,6 +22,8 @@ import java.util.List;
 
 public class FancySubLevelRenderData implements SubLevelRenderData {
 
+    private static final FancySubLevelSectionCompiler.RenderSection[] EMPTY_SECTIONS = new FancySubLevelSectionCompiler.RenderSection[0];
+    
     private final ClientSubLevel subLevel;
     private final FancySubLevelSectionCompiler compiler;
 
@@ -32,7 +34,7 @@ public class FancySubLevelRenderData implements SubLevelRenderData {
     private final List<FancySubLevelSectionCompiler.RenderSection> allRenderSections = new ObjectArrayList<>();
     private final List<FancySubLevelSectionCompiler.RenderSection> dirtyRenderSections = new LinkedList<>();
     private final FancySubLevelOcclusionData occlusionData;
-    private FancySubLevelSectionCompiler.RenderSection[] renderSections;
+    private FancySubLevelSectionCompiler.RenderSection[] renderSections = EMPTY_SECTIONS;
 
     public FancySubLevelRenderData(final ClientSubLevel subLevel, final FancySubLevelSectionCompiler compiler) {
         this.subLevel = subLevel;
@@ -67,6 +69,8 @@ public class FancySubLevelRenderData implements SubLevelRenderData {
         }
         this.allRenderSections.clear();
         this.dirtyRenderSections.clear();
+        this.renderSections = EMPTY_SECTIONS;
+        this.size.zero();
 
         if (bounds != null && !bounds.equals(BoundingBox3i.EMPTY) && bounds.volume() > 0.0) {
             final Vector3i minChunkPos = new Vector3i(bounds.minX() >> 4, bounds.minY() >> 4, bounds.minZ() >> 4);
@@ -104,8 +108,7 @@ public class FancySubLevelRenderData implements SubLevelRenderData {
      * @return The section at that location or <code>null</code> if out of bounds
      */
     public @Nullable FancySubLevelSectionCompiler.RenderSection getRenderSection(final int x, final int y, final int z) {
-        final int index = this.getIndex(x, y, z);
-        return index >= 0 && index < this.renderSections.length ? this.renderSections[index] : null;
+        return this.inBounds(x, y, z) ? this.renderSections[this.getIndex(x, y, z)] : null;
     }
 
     public Vector3dc getOrigin() {
@@ -143,12 +146,7 @@ public class FancySubLevelRenderData implements SubLevelRenderData {
 
     @Override
     public void setDirty(final int x, final int y, final int z, final boolean playerChanged) {
-        final int index = this.getIndex(x, y, z);
-        if (index < 0 || index >= this.renderSections.length) {
-            return;
-        }
-
-        final FancySubLevelSectionCompiler.RenderSection section = this.renderSections[index];
+        final FancySubLevelSectionCompiler.RenderSection section = this.getRenderSection(x, y, z);
         if (section == null) {
             return;
         }
@@ -195,6 +193,12 @@ public class FancySubLevelRenderData implements SubLevelRenderData {
 
     @Override
     public void close() {
+        for (final FancySubLevelSectionCompiler.RenderSection section : this.allRenderSections) {
+            section.free();
+        }
+        this.allRenderSections.clear();
+        this.dirtyRenderSections.clear();
+        this.renderSections = EMPTY_SECTIONS;
     }
 
     public FancySubLevelOcclusionData getOcclusionData() {
