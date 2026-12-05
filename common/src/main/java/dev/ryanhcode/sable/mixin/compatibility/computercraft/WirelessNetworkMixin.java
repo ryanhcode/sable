@@ -19,8 +19,8 @@ public class WirelessNetworkMixin {
 
         var level = packetReceiver.getLevel();
 
-        final Vector3dc globalA = Sable.HELPER.projectOutOfSubLevelLastPose(level, a);
-        final Vector3dc globalB = Sable.HELPER.projectOutOfSubLevelLastPose(level, b);
+        final Vector3dc globalA = Sable.HELPER.projectOutOfSubLevelTickPose(level, a);
+        final Vector3dc globalB = Sable.HELPER.projectOutOfSubLevelTickPose(level, b);
         
         return globalA.distanceSquared(globalB);
     }

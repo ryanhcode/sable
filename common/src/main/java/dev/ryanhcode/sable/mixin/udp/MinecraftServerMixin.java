@@ -38,14 +38,14 @@ public class MinecraftServerMixin {
         }
     }
 
-    // updates lastPose for all sublevels on the server
+    // updates tickPose for all sublevels on the server
     @Inject(method = "tickServer", at = @At("HEAD"))
-    private void sable$updateLastPose(final BooleanSupplier booleanSupplier, final CallbackInfo ci) {
+    private void sable$updateTickPoses(final BooleanSupplier booleanSupplier, final CallbackInfo ci) {
         for (ServerLevel level : ((MinecraftServer) (Object) this).getAllLevels()) {
             ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
 
             for (final ServerSubLevel subLevel : container.getAllSubLevels()) {
-                subLevel.updateLastPose();
+                subLevel.updateTickPose();
             }
         }
     }
