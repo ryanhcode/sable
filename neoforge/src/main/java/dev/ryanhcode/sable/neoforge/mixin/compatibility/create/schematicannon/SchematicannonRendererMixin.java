@@ -25,6 +25,7 @@ import org.checkerframework.checker.units.qual.m;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
+import org.joml.Vector3f;
 import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -38,6 +39,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(SchematicannonRenderer.class)
 public class SchematicannonRendererMixin {
+
+    private static Logger LOGGER = LogUtils.getLogger();
 
     @Redirect(
         method = "renderLaunchedBlocks",
@@ -106,6 +109,11 @@ public class SchematicannonRendererMixin {
         double yaw;
         double pitch;
 
+        SubLevel subLevel = Sable.HELPER.getContaining(
+            blockEntity.getLevel(),
+            blockEntity.getBlockPos()
+        );
+
         BlockPos target = blockEntity.printer.getCurrentTarget();
 
         BlockPos projectedPos = BlockPos.containing(
@@ -124,7 +132,9 @@ public class SchematicannonRendererMixin {
             );
 
             // Calculate Angle of Cannon
-            Vec3 diff = Vec3.atLowerCornerOf(projectedTarget.subtract(projectedPos));
+            Vec3 diff = Vec3.atLowerCornerOf(
+                projectedTarget.subtract(projectedPos)
+            );
             if (blockEntity.previousTarget != null) {
                 BlockPos previousTarget = BlockPos.containing(
                     Sable.HELPER.projectOutOfSubLevel(
@@ -155,6 +165,18 @@ public class SchematicannonRendererMixin {
             double yOffset = 0 + distance * 2f;
             pitch = Mth.atan2(distance, diff.y() * 3 + yOffset);
             pitch = (pitch / Math.PI) * 180 + 10;
+
+            if (subLevel != null) {
+                LOGGER.info("Sublevel is not null!");
+
+                yaw -= Math.toDegrees(
+                    subLevel
+                        .logicalPose()
+                        .orientation()
+                        .getEulerAnglesYXZ(new Vector3d())
+                        .y
+                );
+            }
         } else {
             yaw = blockEntity.defaultYaw;
             pitch = 40;
