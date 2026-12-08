@@ -39,8 +39,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(SchematicannonRenderer.class)
 public class SchematicannonRendererMixin {
 
-    private static final Logger LOGGER = LogUtils.getLogger();
-
     @Redirect(
         method = "renderLaunchedBlocks",
         at = @At(
@@ -63,8 +61,6 @@ public class SchematicannonRendererMixin {
             0.5,
             0.5
         );
-
-        // LOGGER.info("[Cannon Renderer Mixin] Position: " + newPos.x() + " " + newPos.y() + " " + newPos.z());
 
         return newPos;
     }
@@ -139,12 +135,6 @@ public class SchematicannonRendererMixin {
                             blockEntity.previousTarget.getZ()
                         )
                     )
-                );
-
-                LOGGER.info(
-                    "Target: {} | Projected Target: {}",
-                    target,
-                    projectedTarget
                 );
 
                 diff = Vec3.atLowerCornerOf(previousTarget)
