@@ -101,36 +101,6 @@ public class SchematicannonRendererMixin {
         }
     }
 
-    /*
-    @Redirect(
-        method = "getCannonAngles",
-        at = @At(
-            value = "INVOKE",
-            target = "Lcom/simibubi/create/content/schematics/SchematicPrinter;getCurrentTarget()Lnet/minecraft/core/BlockPos;"
-        )
-    )
-    private static BlockPos onGetCurrentTarget(
-        SchematicPrinter printer,
-        @Local SchematicannonBlockEntity blockEntity
-    ) {
-        if (!printer.isLoaded() || printer.isErrored()) {
-            return null;
-        }
-        BlockPos target = (
-            (SchematicPrinterExtension) printer
-        ).sable$getSchematicAnchor();
-
-        BlockPos newTarget = BlockPos.containing(
-            Sable.HELPER.projectOutOfSubLevel(
-                blockEntity.getLevel(),
-                new Vec3(target.getX(), target.getY(), target.getZ())
-            )
-        );
-
-        return newTarget;
-    }
-    */
-
     @Overwrite
     public static double[] getCannonAngles(
         SchematicannonBlockEntity blockEntity,
