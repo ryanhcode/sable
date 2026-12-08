@@ -40,8 +40,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(SchematicannonRenderer.class)
 public class SchematicannonRendererMixin {
 
-    private static Logger LOGGER = LogUtils.getLogger();
-
     @Redirect(
         method = "renderLaunchedBlocks",
         at = @At(
@@ -167,8 +165,6 @@ public class SchematicannonRendererMixin {
             pitch = (pitch / Math.PI) * 180 + 10;
 
             if (subLevel != null) {
-                LOGGER.info("Sublevel is not null!");
-
                 yaw -= Math.toDegrees(
                     subLevel
                         .logicalPose()
