@@ -141,6 +141,7 @@
     "compatibility.create.schematicannon.SchematicannonBlockEntityMixin",
     "compatibility.create.schematicannon.LaunchedItemMixin",
     "compatibility.create.schematicannon.LaunchedItemInvoker",
+    "compatibility.create.schematicannon.SchematicannonRendererMixin",
     "compatibility.create.schematics.DeployToolMixin",
     "compatibility.create.schematics.SchematicAndQuillHandlerMixin",
     "compatibility.create.schematics.SchematicExportMixin",

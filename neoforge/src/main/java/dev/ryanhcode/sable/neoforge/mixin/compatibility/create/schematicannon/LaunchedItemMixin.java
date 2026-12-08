@@ -13,6 +13,11 @@ public abstract class LaunchedItemMixin implements LaunchedItemExtension {
     public Level level;
 
     @Unique
+    public Level sable$getLevel() {
+        return this.level;
+    }
+
+    @Unique
     public void sable$setLevel(Level level) {
         this.level = level;
     }
