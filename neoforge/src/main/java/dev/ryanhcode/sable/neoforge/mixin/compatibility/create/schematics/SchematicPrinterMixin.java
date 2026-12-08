@@ -32,6 +32,7 @@ public class SchematicPrinterMixin implements SchematicPrinterExtension {
 
 
     @Shadow private SchematicLevel blockReader;
+    @Shadow private BlockPos schematicAnchor;
 
     @Inject(method = "loadSchematic", at = @At("TAIL"))
     private void sable$loadSchematic(final ItemStack blueprint,
@@ -88,5 +89,10 @@ public class SchematicPrinterMixin implements SchematicPrinterExtension {
     @Override
     public SchematicLevel sable$getSchematicLevel() {
         return this.blockReader;
+    }
+
+    @Override
+    public BlockPos sable$getSchematicAnchor() {
+        return this.schematicAnchor;
     }
 }
