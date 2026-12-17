@@ -206,8 +206,9 @@ public class SubLevelHeatMapManager {
         // A position can be cleared into a flood and then become air before the split runs.
         // Counting it would make a group look bigger than the blocks it still has,
         // so the whole-sublevel checks below fail against solidCount and the whole sublevel gets remade
+        final BlockPos.MutableBlockPos temp = new BlockPos.MutableBlockPos();
         for (final Iterator<Long> it = this.subLevelSplits.keySet().iterator(); it.hasNext(); ) {
-            if (!this.isSolidAt(BlockPos.of(it.next()))) {
+            if (!this.isSolidAt(temp.set(it.next()))) {
                 it.remove();
             }
         }
