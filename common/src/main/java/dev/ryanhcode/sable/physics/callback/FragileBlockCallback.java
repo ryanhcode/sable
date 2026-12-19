@@ -1,7 +1,6 @@
 package dev.ryanhcode.sable.physics.callback;
 
 import dev.ryanhcode.sable.api.physics.callback.BlockSubLevelCollisionCallback;
-import dev.ryanhcode.sable.companion.math.JOMLConversion;
 import dev.ryanhcode.sable.mixinterface.block_properties.BlockStateExtension;
 import dev.ryanhcode.sable.physics.config.block_properties.PhysicsBlockPropertyTypes;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
@@ -19,16 +18,28 @@ public class FragileBlockCallback implements BlockSubLevelCollisionCallback {
 
     protected FragileBlockCallback() {}
 
-    public double getTriggerVelocity() {
+    @Override
+    public double sable$getVelocityThreshold() {
         return 4.0;
     }
 
     @Override
-    public BlockSubLevelCollisionCallback.CollisionResult sable$onCollision(final BlockPos pos, @Nullable final BlockPos otherHitBlockPos, final Vector3d pos1, final double impactVelocity) {
-        final double triggerVelocity = this.getTriggerVelocity();
+    public boolean sable$hasVelocityThreshold() {
+        return true;
+    }
 
-        if (impactVelocity * impactVelocity < triggerVelocity * triggerVelocity) {
-            return CollisionResult.NONE;
+    @Override
+    public boolean sable$shouldRemoveContacts() {
+        return true;
+    }
+
+    @Override
+    public void sable$onCollision(final BlockPos pos, @Nullable final BlockPos otherHitBlockPos, final Vector3d pos1, final double impactVelocity) {
+        final double triggerVelocity = this.sable$getVelocityThreshold();
+
+        // ...this shouldn't happen anymore. i hope it doesn't
+        if (Math.abs(impactVelocity) < triggerVelocity) {
+            return;
         }
 
         final SubLevelPhysicsSystem system = SubLevelPhysicsSystem.getCurrentlySteppingSystem();
@@ -38,20 +49,18 @@ public class FragileBlockCallback implements BlockSubLevelCollisionCallback {
         final BlockState state = level.getBlockState(pos);
 
         if (state.getBlock() instanceof LeavesBlock && state.getValue(LeavesBlock.PERSISTENT))
-            return CollisionResult.NONE;
+            return;
 
         if (this.shouldTriggerFor(state)) {
-            return this.onHit(level, pos, state, pos1);
+            this.onHit(level, pos, state, pos1);
         }
-
-        return new CollisionResult(JOMLConversion.ZERO, true);
     }
 
     public boolean shouldTriggerFor(final BlockState state) {
         return ((BlockStateExtension) state).sable$getProperty(PhysicsBlockPropertyTypes.FRAGILE.get());
     }
 
-    public CollisionResult onHit(final ServerLevel level, final BlockPos pos, final BlockState state, final Vector3d hitPos) {
+    public void onHit(final ServerLevel level, final BlockPos pos, final BlockState state, final Vector3d hitPos) {
         level.destroyBlock(pos, true);
 
         // Melt ice on destruction
@@ -62,7 +71,5 @@ public class FragileBlockCallback implements BlockSubLevelCollisionCallback {
                 level.setBlockAndUpdate(pos, IceBlock.meltsInto());
             }
         }
-
-        return new CollisionResult(JOMLConversion.ZERO, true);
     }
 }

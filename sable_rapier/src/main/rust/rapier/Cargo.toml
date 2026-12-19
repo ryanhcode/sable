@@ -12,11 +12,7 @@ colored.workspace = true
 log.workspace = true
 humantime.workspace = true
 
-rapier3d = { git = "https://github.com/ryanhcode/rapier", rev = "38e92f117590862481a53df6fc69a5d893e29186", features = [
-    "simd-nightly",
-    "parallel",
-] }
-#rapier3d = { version = "0.26.1", features = [ "simd-stable" ] }
+rapier3d = { version = "0.36.1", features = [ "parallel" ] }
 
 rayon = "1.10.0"
 dashmap = "7.0.0-rc2"

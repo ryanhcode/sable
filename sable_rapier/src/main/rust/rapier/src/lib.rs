@@ -20,7 +20,7 @@ use rapier3d::glamx::{DVec3, Quat};
 use std::collections::HashMap;
 use std::io::ErrorKind::BrokenPipe;
 use std::io::{self, Write};
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use fern::colors::{Color, ColoredLevelConfig};
 use log::info;
@@ -34,11 +34,11 @@ use crate::groups::LEVEL_GROUP;
 use crate::joints::SableJointSet;
 use crate::rope::RopeMap;
 use crate::scene::{
-    ChunkAccess, ChunkMap, SableManifoldInfoMap, SableSceneData, SimulationSceneData,
-    pack_section_pos,
+    CallbackCollisionBuffer, ChunkAccess, ChunkMap, SableManifoldInfoMap, SableSceneData,
+    SimulationSceneData, pack_section_pos,
 };
 use crate::voxel_collider::VoxelColliderMap;
-use hooks::SablePhysicsHooks;
+use hooks::{SablePhysicsHooks, run_collision_callbacks};
 use marten::Real;
 use marten::level::VoxelPhysicsState::Interior;
 use marten::level::{
@@ -382,6 +382,8 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ini
 
                 normalized_max_corrective_velocity: 50.0,
                 normalized_allowed_linear_error: 0.0025,
+                contact_clustering: false,
+                contact_recycling: false,
 
                 ..IntegrationParameters::default()
             },
@@ -405,6 +407,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ini
     }));
     let manifold_info_map = Arc::new(SableManifoldInfoMap::default());
     let reported_collisions = Arc::new(ReportedCollisionBuffer::new());
+    let reported_callback_collisions = Arc::new(CallbackCollisionBuffer(Mutex::new(Vec::new())));
     let current_step_vm = Some(Arc::new(unsafe {
         JavaVM::from_raw(env.get_java_vm().unwrap().get_java_vm_pointer()).unwrap()
     }));
@@ -418,6 +421,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ini
         sim_data: RwLock::new(SimulationSceneData {
             pipeline: PhysicsPipeline::new(),
             rigid_body_set: RigidBodySet::new(),
+            soft_body_set: SoftBodySet::new(),
             collider_set: ColliderSet::new(),
             island_manager: IslandManager::new(),
             broad_phase: DefaultBroadPhase::new(),
@@ -429,6 +433,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ini
             ccd_solver: CCDSolver::new(),
             physics_hooks: SablePhysicsHooks {
                 sable_data: Arc::clone(&sable_data),
+                reported_callback_collisions: Arc::clone(&reported_callback_collisions),
                 manifold_info_map: Arc::clone(&manifold_info_map),
                 current_step_vm: current_step_vm.clone(),
             },
@@ -439,6 +444,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ini
         sable_data,
         ground_handle: None,
         reported_collisions,
+        reported_callback_collisions,
         current_step_vm,
         gravity: Vec3::new(x as Real, y as Real, z as Real),
         universal_drag: universal_drag as Real,
@@ -523,26 +529,34 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ste
 
             scene.manifold_info_map.clear();
 
-            let gravity = scene.gravity;
-            let mut sim = scene.sim_data.write().unwrap();
-            let sim = &mut *sim;
+            {
+                let gravity = scene.gravity;
+                let mut sim = scene.sim_data.write().unwrap();
+                let sim = &mut *sim;
 
-            let params = get_physics_state();
-            let params = &params.integration_parameters;
+                let params = get_physics_state();
+                let params = &params.integration_parameters;
 
-            sim.pipeline.step(
-                gravity,
-                params,
-                &mut sim.island_manager,
-                &mut sim.broad_phase,
-                &mut sim.narrow_phase,
-                &mut sim.rigid_body_set,
-                &mut sim.collider_set,
-                &mut sim.impulse_joint_set,
-                &mut sim.multibody_joint_set,
-                &mut sim.ccd_solver,
-                &sim.physics_hooks,
-                &sim.event_handler,
+                sim.pipeline.step(
+                    gravity,
+                    params,
+                    &mut sim.island_manager,
+                    &mut sim.broad_phase,
+                    &mut sim.narrow_phase,
+                    &mut sim.rigid_body_set,
+                    &mut sim.collider_set,
+                    &mut sim.impulse_joint_set,
+                    &mut sim.multibody_joint_set,
+                    &mut sim.soft_body_set,
+                    &mut sim.ccd_solver,
+                    &sim.physics_hooks,
+                    &sim.event_handler,
+                );
+            }
+
+            run_collision_callbacks(
+                &mut env,
+                &mut scene.reported_callback_collisions.0.lock().unwrap(),
             );
         });
     }));
@@ -739,6 +753,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_rem
         let collider_set = &mut sim_data.collider_set;
         let impulse_joint_set = &mut sim_data.impulse_joint_set;
         let multibody_joint_set = &mut sim_data.multibody_joint_set;
+        let soft_body_set = &mut sim_data.soft_body_set;
 
         rigid_body_set.remove(
             handle,
@@ -746,6 +761,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_rem
             collider_set,
             impulse_joint_set,
             multibody_joint_set,
+            soft_body_set,
             true,
         );
     })
@@ -775,13 +791,10 @@ pub fn insert_block_octree(
 
     let solid = voxel_state != Interior
         && voxel_state != VoxelPhysicsState::Empty
-        && (block_collider_id > 0
-            && !block_collider
-                .unwrap()
-                .as_ref()
-                .unwrap()
-                .collision_boxes
-                .is_empty());
+        && (block_collider_id > 0 && {
+            let collider = block_collider.unwrap().as_ref().unwrap();
+            !collider.collision_boxes.is_empty() || collider.dynamic
+        });
 
     if remove && !solid {
         octree.insert(x, y, z, -1);

@@ -1,6 +1,6 @@
+use crate::ReportedCollision;
 use crate::collider::LevelCollider;
 use crate::scene::ReportedCollisionBuffer;
-use crate::ReportedCollision;
 use rapier3d::dynamics::RigidBodySet;
 use rapier3d::geometry::{ColliderSet, CollisionEvent, ContactPair};
 use rapier3d::pipeline::EventHandler;
@@ -36,7 +36,7 @@ impl EventHandler for SableEventHandler {
 
         let mut batch = Vec::new();
 
-        for manifold in contact_pair.manifolds.iter() {
+        for manifold in contact_pair.manifolds().iter() {
             for point in manifold.points.iter() {
                 let collider_a = colliders.get(contact_pair.collider1).unwrap();
                 let collider_b = colliders.get(contact_pair.collider2).unwrap();
@@ -69,4 +69,6 @@ impl EventHandler for SableEventHandler {
             self.reported_collisions.borrow_mut().extend(batch);
         }
     }
+
+    fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }

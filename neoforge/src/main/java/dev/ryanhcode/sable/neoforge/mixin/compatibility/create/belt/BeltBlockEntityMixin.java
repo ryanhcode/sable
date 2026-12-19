@@ -29,6 +29,7 @@ public abstract class BeltBlockEntityMixin extends KineticBlockEntity {
             final SubLevelPhysicsSystem physicsSystem = serverSubLevelContainer.physicsSystem();
 
             final BlockPos blockPos = this.getBlockPos();
+            physicsSystem.getPipeline().updateBlockDynamicCollider(blockPos.getX(), blockPos.getY(), blockPos.getZ(), this.getBlockState());
             physicsSystem.wakeUpObjectsAt(blockPos.getX(), blockPos.getY(), blockPos.getZ());
 
             final SubLevel subLevel = Sable.HELPER.getContaining(this);

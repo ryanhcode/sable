@@ -9,15 +9,16 @@ use marten::Real;
 use marten::level::{ChunkSection, OctreeChunkSection};
 use rapier3d::dynamics::{
     CCDSolver, ImpulseJointSet, IslandManager, MultibodyJointSet, RigidBodyHandle, RigidBodySet,
+    SoftBodySet,
 };
 use rapier3d::geometry::{ColliderSet, DefaultBroadPhase, NarrowPhase};
-use rapier3d::glamx::IVec3;
+use rapier3d::glamx::{DVec3, IVec3};
 use rapier3d::math::Vec3;
 use rapier3d::pipeline::PhysicsPipeline;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 pub type LevelColliderID = usize;
 
@@ -38,6 +39,16 @@ pub fn pack_section_pos(i: i32, j: i32, k: i32) -> i64 {
 pub type ChunkMap = HashMap<i64, ChunkSection>;
 
 pub struct ReportedCollisionBuffer(RefCell<Vec<ReportedCollision>>);
+pub struct CallbackCollisionBuffer(pub Mutex<Vec<ReportedCallbackCollision>>);
+
+#[derive(Debug, Clone)]
+pub struct ReportedCallbackCollision {
+    pub local_block_a: IVec3,
+    pub local_block_b: Option<IVec3>,
+    pub local_impact_point: DVec3,
+    pub impact_velocity: f64,
+    pub block_id: u32,
+}
 
 unsafe impl Sync for ReportedCollisionBuffer {}
 
@@ -60,6 +71,7 @@ impl Default for ReportedCollisionBuffer {
 pub struct SimulationSceneData {
     pub pipeline: PhysicsPipeline,
     pub rigid_body_set: RigidBodySet,
+    pub soft_body_set: SoftBodySet,
     pub collider_set: ColliderSet,
     pub island_manager: IslandManager,
     pub broad_phase: DefaultBroadPhase,
@@ -94,6 +106,9 @@ pub struct PhysicsScene {
 
     /// All collisions substantial enough to be considered for collision events.
     pub reported_collisions: Arc<ReportedCollisionBuffer>,
+
+    /// All collisions that need to be reported back to Java at the end of the physics tick.
+    pub reported_callback_collisions: Arc<CallbackCollisionBuffer>,
 
     pub manifold_info_map: Arc<SableManifoldInfoMap>,
 

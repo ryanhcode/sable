@@ -133,6 +133,13 @@ public interface PhysicsPipeline {
     void handleBlockChange(SectionPos sectionPos, LevelChunkSection chunk, int x, int y, int z, BlockState oldState, BlockState newState);
 
     /**
+     * @param x global block x position
+     * @param y global block y position
+     * @param z global block z position
+     */
+    void updateBlockDynamicCollider(final int x, final int y, final int z, @NotNull final BlockState state);
+
+    /**
      * Called to re-upload center of mass, mass properties, and local bounds to the physics pipeline
      */
     default void onStatsChanged(@NotNull final ServerSubLevel serverSubLevel) {

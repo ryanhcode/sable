@@ -311,6 +311,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_rem
                 &mut sim_data.collider_set,
                 &mut sim_data.impulse_joint_set,
                 &mut sim_data.multibody_joint_set,
+                &mut sim_data.soft_body_set,
                 true,
             );
         }
@@ -373,6 +374,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_rem
             &mut sim_data.collider_set,
             &mut sim_data.impulse_joint_set,
             &mut sim_data.multibody_joint_set,
+            &mut sim_data.soft_body_set,
             true,
         );
 

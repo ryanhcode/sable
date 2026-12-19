@@ -1,5 +1,8 @@
 //! A sparse voxel world.
 
+use std::collections::HashMap;
+
+use crate::Real;
 use crate::octree::SubLevelOctree;
 use jni::JNIEnv;
 use jni::descriptors::Desc;
@@ -17,11 +20,29 @@ pub const CHUNK_MASK: i32 = (CHUNK_SIZE - 1) as i32;
 /// (Block Physics ID, Voxel Physics State)
 pub type BlockState = (u32, VoxelPhysicsState);
 
+#[derive(Debug)]
+pub struct DynamicColliderMovingSurface {
+    pub normal_x: Real,
+    pub normal_y: Real,
+    pub normal_z: Real,
+    pub distance: Real,
+    pub motion_x: Real,
+    pub motion_y: Real,
+    pub motion_z: Real,
+}
+
+#[derive(Debug, Default)]
+pub struct DynamicColliderInfo {
+    pub box_overrides: Option<Vec<(f32, f32, f32, f32, f32, f32)>>,
+    pub moving_surfaces: Option<Vec<DynamicColliderMovingSurface>>,
+}
+
 /// A 16x16x16 voxel chunk.
 /// Blocks are stored in xzy order. (x fastest changing)
 #[derive(Debug)]
 pub struct ChunkSection {
     blocks: Vec<BlockState>,
+    dynamic_collider_info: HashMap<u16, DynamicColliderInfo>,
 }
 
 impl ChunkSection {
@@ -32,7 +53,10 @@ impl ChunkSection {
             panic!("Invalid block count: {}", blocks.len());
         }
 
-        Self { blocks }
+        Self {
+            blocks,
+            dynamic_collider_info: HashMap::new(),
+        }
     }
 
     /// Computes the index of a coordinate inside the chunk.
@@ -51,7 +75,45 @@ impl ChunkSection {
     /// If the coordinate is out of bounds, behavior is undefined.
     pub fn set_block(&mut self, x: i32, y: i32, z: i32, state: BlockState) {
         let index = self.get_index(x, y, z);
+        if self.blocks[index].0 != state.0 {
+            self.dynamic_collider_info.remove(&(index as u16));
+        }
         self.blocks[index] = state;
+    }
+
+    pub fn get_dynamic_collider_info(
+        &self,
+        x: i32,
+        y: i32,
+        z: i32,
+    ) -> Option<&DynamicColliderInfo> {
+        let index = self.get_index(x, y, z) as u16;
+        self.dynamic_collider_info.get(&index)
+    }
+
+    pub fn get_dynamic_collider_info_mut(
+        &mut self,
+        x: i32,
+        y: i32,
+        z: i32,
+    ) -> Option<&mut DynamicColliderInfo> {
+        let index = self.get_index(x, y, z) as u16;
+        self.dynamic_collider_info.get_mut(&index)
+    }
+
+    pub fn get_or_insert_dynamic_collider_info_mut(
+        &mut self,
+        x: i32,
+        y: i32,
+        z: i32,
+    ) -> &mut DynamicColliderInfo {
+        let index = self.get_index(x, y, z) as u16;
+        self.dynamic_collider_info.entry(index).or_default()
+    }
+
+    pub fn remove_dynamic_collider_info(&mut self, x: i32, y: i32, z: i32) {
+        let index = self.get_index(x, y, z) as u16;
+        self.dynamic_collider_info.remove(&index);
     }
 
     /// Gets the block at the given coordinate.
@@ -76,6 +138,12 @@ unsafe impl<'local> Desc<'local, JMethodID> for &SableMethodID {
     }
 }
 
+#[derive(Debug, Copy, Clone)]
+pub struct VoxelColliderVelocitySettings {
+    pub min_velocity: f32,
+    pub remove_contacts: bool,
+}
+
 /// The physics data of a blockstate
 #[derive(Debug)]
 pub struct VoxelColliderData {
@@ -93,8 +161,8 @@ pub struct VoxelColliderData {
 
     /// If this block has special contact behavior
     pub contact_events: Option<GlobalRef>,
-
     pub contact_method: Option<SableMethodID>,
+    pub velocity_settings: Option<VoxelColliderVelocitySettings>,
 
     pub dynamic: bool,
 }
@@ -104,7 +172,11 @@ pub const NO_HOOKS_USER_DATA: u32 = 0;
 
 impl VoxelColliderData {
     pub fn get_user_data(&self) -> u32 {
-        if self.contact_events.is_some() || self.friction != 1.0 || self.restitution != 0.0 {
+        if self.contact_events.is_some()
+            || self.friction != 1.0
+            || self.restitution != 0.0
+            || self.dynamic
+        {
             NEEDS_HOOKS_USER_DATA
         } else {
             NO_HOOKS_USER_DATA

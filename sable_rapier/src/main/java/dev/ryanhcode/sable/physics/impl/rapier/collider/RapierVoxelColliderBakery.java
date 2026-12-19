@@ -1,6 +1,7 @@
 package dev.ryanhcode.sable.physics.impl.rapier.collider;
 
 import dev.ryanhcode.sable.api.block.BlockSubLevelCollisionShape;
+import dev.ryanhcode.sable.api.block.BlockSubLevelDynamicCollider;
 import dev.ryanhcode.sable.api.block.BlockWithSubLevelCollisionCallback;
 import dev.ryanhcode.sable.api.physics.callback.BlockSubLevelCollisionCallback;
 import dev.ryanhcode.sable.api.physics.collider.SableCollisionContext;
@@ -58,8 +59,8 @@ public class RapierVoxelColliderBakery {
         final double friction = PhysicsBlockPropertyHelper.getFriction(childState);
         final double volume = PhysicsBlockPropertyHelper.getVolume(childState);
         final double restitution = PhysicsBlockPropertyHelper.getRestitution(childState);
-        final BlockSubLevelCollisionCallback callback = BlockWithSubLevelCollisionCallback.sable$getCallback(childState);
-        final RapierVoxelColliderData entry = Rapier3D.createVoxelColliderEntry(friction, volume, restitution, liquid, callback);
+        final boolean dynamic = childState.getBlock() instanceof BlockSubLevelDynamicCollider;
+        final RapierVoxelColliderData entry = Rapier3D.createVoxelColliderEntry(friction, volume, restitution, liquid, dynamic);
 
         if (liquid) {
             entry.addBox(JOMLConversion.ZERO, new Vector3d(1.0, 1.0, 1.0));
@@ -76,18 +77,24 @@ public class RapierVoxelColliderBakery {
         }
         this.level.setup(Blocks.AIR.defaultBlockState());
 
-        if (shape.isEmpty()) {
+        if (shape.isEmpty() && !dynamic) {
             return RapierVoxelColliderData.EMPTY;
         }
 
         shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
             // limit each block to the bounds of the unit cube,
-            // so that fences / walls do not have unexpected behaviour
+            // so that fences / walls do not have wacky behavior
             entry.addBox(
                     new Vector3d(Math.max(minX, 0.0), Math.max(minY, 0.0), Math.max(minZ, 0.0)),
                     new Vector3d(Math.min(maxX, 1.0), Math.min(maxY, 1.0), Math.min(maxZ, 1.0))
             );
         });
+
+        final BlockSubLevelCollisionCallback callback = BlockWithSubLevelCollisionCallback.sable$getCallback(childState);
+
+        if (callback != null) {
+            entry.setContactEvents(callback, callback.sable$hasVelocityThreshold(), callback.sable$getVelocityThreshold(), callback.sable$shouldRemoveContacts());
+        }
 
         return entry;
     }

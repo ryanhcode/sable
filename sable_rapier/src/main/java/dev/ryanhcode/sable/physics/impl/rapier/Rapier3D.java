@@ -16,6 +16,7 @@ import net.minecraft.Util;
 import net.minecraft.Util.OS;
 import net.minecraft.server.level.ServerLevel;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix3dc;
 import org.joml.Vector3dc;
 
@@ -259,16 +260,27 @@ public final class Rapier3D {
      *
      * @param frictionMultiplier the friction multiplier
      * @param isFluid            if the block should be treated as a fluid
-     * @param contactEvents      if the block has special contact event behavior
      * @return the ID of the new block collider data entry
+     *
      */
     @ApiStatus.Internal
-    private static native int newVoxelCollider(double frictionMultiplier, double volume, double restitution, boolean isFluid, BlockSubLevelCollisionCallback contactEvents);
+    private static native int newVoxelCollider(double frictionMultiplier, double volume, double restitution, boolean isFluid, boolean dynamic);
+
+    /**
+     * Sets a callback and velocity condition for a voxel collider
+     * @param index  the ID of the block physics data entry from {@link Rapier3D#newVoxelCollider(double, double, double, boolean, boolean)}}
+     * @param callback a callback called after the physics tick is complete with all of the collected contacts
+     * @param hasVelocityCondition if the callback should only be called if a velocity threshold is met
+     * @param velocityThreshold the velocity threshold that has to be met
+     * @param removeContacts if the contacts that meet the velocity condition should be removed
+     */
+    @ApiStatus.Internal
+    public static native void setVoxelColliderCallback(int index, @NotNull BlockSubLevelCollisionCallback callback, boolean hasVelocityCondition, double velocityThreshold, boolean removeContacts);
 
     /**
      * Adds a new box to a voxel collider data entry.
      *
-     * @param index  the ID of the block physics data entry from {@link Rapier3D#newVoxelCollider(double, double, double, boolean, BlockSubLevelCollisionCallback)}}
+     * @param index  the ID of the block physics data entry from {@link Rapier3D#newVoxelCollider(double, double, double, boolean, boolean)}}
      * @param bounds a 6-long double array, formatted [minX, minY, minZ, maxX, maxY, maxZ]
      */
     @ApiStatus.Internal
@@ -277,10 +289,25 @@ public final class Rapier3D {
     /**
      * Clears all boxes from a voxel collider data entry.
      *
-     * @param index the ID of the block physics data entry from {@link Rapier3D#newVoxelCollider(double, double, double, boolean, BlockSubLevelCollisionCallback)}}
+     * @param index the ID of the block physics data entry from {@link Rapier3D#newVoxelCollider(double, double, double, boolean, boolean)}}
      */
     @ApiStatus.Internal
     public static native void clearVoxelColliderBoxes(int index);
+
+    @ApiStatus.Internal
+    public static native void addDynamicColliderBox(final long sceneHandle, int x, int y, int z, double minX, double minY, double minZ, double maxX, double maxY, double maxZ);
+
+    @ApiStatus.Internal
+    public static native void clearDynamicColliderBoxes(final long sceneHandle, int x, int y, int z);
+
+    @ApiStatus.Internal
+    public static native void addDynamicColliderMovingSurface(final long sceneHandle, int x, int y, int z, double normalX, double normalY, double normalZ, double distance, double motionX, double motionY, double motionZ);
+
+    @ApiStatus.Internal
+    public static native void clearDynamicColliderMovingSurfaces(final long sceneHandle, int x, int y, int z);
+
+    @ApiStatus.Internal
+    public static native void clearDynamicColliderInfo(final long sceneHandle, int x, int y, int z);
 
     /**
      * Sets the mass, center of mass, and inertia tensor of a block physics data entry.
@@ -295,12 +322,11 @@ public final class Rapier3D {
      *
      * @param frictionMultiplier the friction multiplier
      * @param isFluid            if the block should be treated as a fluid
-     * @param contactEvents      if the block has special contact event behavior
      * @return the handle of the new block physics data entry
      */
     @ApiStatus.Internal
-    public static RapierVoxelColliderData createVoxelColliderEntry(final double frictionMultiplier, final double volume, final double restitution, final boolean isFluid, final BlockSubLevelCollisionCallback contactEvents) {
-        return new RapierVoxelColliderData(Rapier3D.newVoxelCollider(frictionMultiplier, volume, restitution, isFluid, contactEvents));
+    public static RapierVoxelColliderData createVoxelColliderEntry(final double frictionMultiplier, final double volume, final double restitution, final boolean isFluid, final boolean dynamic) {
+        return new RapierVoxelColliderData(Rapier3D.newVoxelCollider(frictionMultiplier, volume, restitution, isFluid, dynamic));
     }
 
     /**
@@ -664,9 +690,6 @@ public final class Rapier3D {
 
     @ApiStatus.Internal
     static native void configSolverIterations(int solverIterations, int pgsIterations, int stabilizationIterations);
-
-    @ApiStatus.Internal
-    static native void configMinIslandSize(int islandSize);
 
     @ApiStatus.Internal
     static native void dispose(long sceneHandle);
