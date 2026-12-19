@@ -81,6 +81,11 @@ public abstract class StickerBlockEntityMixin extends SmartBlockEntity implement
     public abstract void playSound(boolean attach);
 
     @Override
+    public boolean sable$hasConstraint() {
+        return this.sable$hasConstraint;
+    }
+
+    @Override
     public void sable$removeConstraint() {
         if (this.sable$handle != null) {
             this.sable$handle.remove();

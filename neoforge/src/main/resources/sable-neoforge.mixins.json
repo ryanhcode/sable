@@ -149,6 +149,7 @@
     "compatibility.create.sticker.ContraptionMixin",
     "compatibility.create.sticker.StickerBlockEntityMixin",
     "compatibility.create.sticker.StickerBlockMixin",
+    "compatibility.create.sticker.StickerPeripheralMixin",
     "compatibility.create.stock_ticker.StockTickerInteractionHandlerMixin",
     "compatibility.create.super_glue.LevelAccessor",
     "compatibility.create.super_glue.SuperGlueEntityMixin",

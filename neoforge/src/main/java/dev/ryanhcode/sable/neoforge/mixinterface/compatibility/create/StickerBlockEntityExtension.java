@@ -6,6 +6,8 @@ import net.minecraft.nbt.CompoundTag;
 
 public interface StickerBlockEntityExtension {
 
+    boolean sable$hasConstraint();
+
     void sable$removeConstraint();
 
     void sable$tickConstraint();
