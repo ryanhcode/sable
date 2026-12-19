@@ -257,10 +257,11 @@ public abstract class StickerBlockEntityMixin extends SmartBlockEntity implement
     }
 
     @Override
-    public void sable$saveToContraption(final HolderLookup.Provider registries) {
+    public CompoundTag sable$saveToContraption(final HolderLookup.Provider registries) {
         this.sable$doNotSaveConstraint = true;
-        this.saveWithFullMetadata(registries);
+        final CompoundTag nbt = this.saveWithFullMetadata(registries);
         this.sable$doNotSaveConstraint = false;
+        return nbt;
     }
 
     @Inject(method = "write", at = @At("TAIL"))
