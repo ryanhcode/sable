@@ -112,12 +112,12 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_add
 
     if let Some(data) = &mut state.voxel_collider_map.voxel_colliders[index as usize] {
         data.collision_boxes.push((
-            bounds[0] as f32,
-            bounds[1] as f32,
-            bounds[2] as f32,
-            bounds[3] as f32,
-            bounds[4] as f32,
-            bounds[5] as f32,
+            bounds[0] as Real,
+            bounds[1] as Real,
+            bounds[2] as Real,
+            bounds[3] as Real,
+            bounds[4] as Real,
+            bounds[5] as Real,
         ));
     }
 }
