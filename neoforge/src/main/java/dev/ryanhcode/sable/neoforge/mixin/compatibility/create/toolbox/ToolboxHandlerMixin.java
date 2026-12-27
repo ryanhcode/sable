@@ -1,67 +1,53 @@
 package dev.ryanhcode.sable.neoforge.mixin.compatibility.create.toolbox;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.simibubi.create.content.equipment.toolbox.ToolboxBlockEntity;
 import com.simibubi.create.content.equipment.toolbox.ToolboxHandler;
 import dev.ryanhcode.sable.Sable;
-import net.createmod.catnip.data.WorldAttached;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.phys.Vec3;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.Comparator;
 import java.util.List;
-import java.util.WeakHashMap;
-import java.util.stream.Collectors;
-
-import static com.simibubi.create.content.equipment.toolbox.ToolboxHandler.getMaxRange;
 
 /**
  * Fixes the range check in Create's {@link ToolboxHandler} handling to account for sub-levels.
  */
 @Mixin(ToolboxHandler.class)
 public abstract class ToolboxHandlerMixin {
-
-    @Shadow
-    @Final
-    public static WorldAttached<WeakHashMap<BlockPos, ToolboxBlockEntity>> toolboxes;
-
-    @Inject(method = "withinRange", at = @At("HEAD"), remap = false, cancellable = true)
-    private static void sable$withinRangeToolBoxRedirect(final Player player, final ToolboxBlockEntity box, final CallbackInfoReturnable<Boolean> cir) {
-        if (player.level() != box.getLevel())
-            cir.setReturnValue(false);
-
-        final double maxRange = getMaxRange(player);
-        cir.setReturnValue(ToolboxHandlerMixin.sable$getDistance(player.level(), player.position(), box.getBlockPos()) < maxRange * maxRange);
-    }
-
-    @Inject(method = "getNearest", at = @At("HEAD"), remap = false, cancellable = true)
-    private static void sable$getNearestToolBoxRedirect(final LevelAccessor world, final Player player, final int maxAmount, final CallbackInfoReturnable<List<ToolboxBlockEntity>> cir) {
-        final Vec3 location = player.position();
-        final double maxRange = getMaxRange(player);
-
-        cir.setReturnValue(ToolboxHandlerMixin.toolboxes.get(world)
-                .keySet()
-                .stream()
-                .filter(p -> ToolboxHandlerMixin.sable$getDistance(world, location, p) < maxRange * maxRange)
-                .sorted(Comparator.comparingDouble(p -> ToolboxHandlerMixin.sable$getDistance(world, location, p)))
-                .limit(maxAmount)
-                .map(ToolboxHandlerMixin.toolboxes.get(world)::get)
-                .filter(ToolboxBlockEntity::isFullyInitialized)
-                .collect(Collectors.toList()));
-    }
-
     @Unique
-    private static double sable$getDistance(final LevelAccessor level, final Vec3 pos, final BlockPos bPos) {
-        return Sable.HELPER.distanceSquaredWithSubLevels((Level) level, pos, bPos.getX() + 0.5, bPos.getY(), bPos.getZ() + 0.5);
+    private static final ThreadLocal<Level> SABLE$LEVEL = new ThreadLocal<>();
+
+    @WrapOperation(method = "withinRange", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/equipment/toolbox/ToolboxHandler;distance(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/core/BlockPos;)D"))
+    private static double sable$captureLevelWithinRange(final Vec3 location, final BlockPos p, final Operation<Double> original, final Player player) {
+        SABLE$LEVEL.set(player.level());
+        final double result = original.call(location, p);
+        SABLE$LEVEL.remove();
+        return result;
+    }
+    
+    @WrapMethod(method = "getNearest")
+    private static List<ToolboxBlockEntity> sable$captureLevelGetNearest(final LevelAccessor world, final Player player, final int maxAmount, final Operation<List<ToolboxBlockEntity>> original) {
+        SABLE$LEVEL.set(player.level());
+        final List<ToolboxBlockEntity> result = original.call(world, player, maxAmount);
+        SABLE$LEVEL.remove();
+        return result;
     }
 
+    @WrapOperation(method = "distance", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;distanceToSqr(DDD)D"))
+    private static double sable$distanceWithSubLevels(final Vec3 instance, final double x, final double y, final double z, final Operation<Double> original) {
+        final Level level = SABLE$LEVEL.get();
+        if (level != null) {
+            return Sable.HELPER.distanceSquaredWithSubLevels(level, instance, x, y, z);
+        } else {
+            return original.call(instance, x, y, z);
+        }
+    }
 }
