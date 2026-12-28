@@ -22,9 +22,6 @@ on:
         description: "Publish to CurseForge"
         type: boolean
         default: true
-
-permissions:
-  contents: write
   
 jobs:
   prepare:
