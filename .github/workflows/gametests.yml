@@ -1,10 +1,11 @@
-name: build
+name: Build & Test
+
 on:
   push:
-    paths:
-      - 'common/src/main/java/**'
-      - 'fabric/src/main/java/**'
-      - 'neoforge/src/main/java/**'
+    paths: 
+      - 'common/src/**'
+      - 'fabric/src/**'
+      - 'neoforge/src/**'
       - '**/gradle.properties'
       - '**/settings.gradle'
       - '**/build.gradle'
@@ -13,11 +14,19 @@ on:
     branches:
       - 'main'
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [fabric, neoforge]
     steps:
-      - name: Checkout sources
+      - name: Checkout
         uses: actions/checkout@v6
 
       - name: Setup Java
@@ -25,7 +34,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: 21
-          cache: gradle
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -33,8 +41,9 @@ jobs:
       - name: Make Gradle Wrapper Executable
         run: chmod +x ./gradlew
 
-      - name: Execute Gradle build
-        run: ./gradlew build
+      - name: Build
+        run: ./gradlew ${{ matrix.loader }}build
 
-      - name: Run game tests
+      - name: Run Game Tests
+        if: matrix.loader == 'neoforge'
         run: ./gradlew neoforge:runGameTest
