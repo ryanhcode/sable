@@ -336,7 +336,7 @@ public class RapierPhysicsPipeline implements PhysicsPipeline {
 
         final SectionPos sectionPos = SectionPos.of(x, y, z);
 
-        List<BlockPos> dynamicColliderBlocks = null;
+        ObjectList<BlockPos> dynamicColliderBlocks = null;
 
         // if it's only air, all zeros will do. it'll default to empty neighborhood state and 0 (empty) collider ID
         if (!section.hasOnlyAir()) {
