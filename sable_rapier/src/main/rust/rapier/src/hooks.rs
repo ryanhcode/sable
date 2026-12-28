@@ -1,33 +1,41 @@
-use jni::JavaVM;
-use jni::objects::{JDoubleArray, JObject, JValue};
-use jni::signature::ReturnType;
-use jni::sys::{jboolean, jdouble, jint, jvalue};
+use jni::objects::JValue;
+use jni::signature::{Primitive, ReturnType};
+use jni::sys::{jboolean, jdouble, jint};
+use jni::{JNIEnv, JavaVM};
 use marten::Real;
 use marten::level::VoxelColliderData;
 use rapier3d::geometry::{Collider, SolverContact};
-use rapier3d::glamx::DVec3;
+use rapier3d::glamx::{DVec3, IVec3};
 use rapier3d::math::{Pose, Vec3};
-use rapier3d::pipeline::{ContactModificationContext, PhysicsHooks};
+use rapier3d::pipeline::{ContactModificationContext, ModifiableContacts, PhysicsHooks};
 use std::sync::{Arc, RwLock};
 
 use crate::collider::LevelCollider;
-use crate::scene::{LevelColliderID, SableManifoldInfoMap, SableSceneData};
+use crate::scene::{
+    CallbackCollisionBuffer, ChunkAccess, LevelColliderID, ReportedCallbackCollision,
+    SableManifoldInfoMap, SableSceneData,
+};
 
 #[derive(Clone)]
 pub struct SablePhysicsHooks {
     pub sable_data: Arc<RwLock<SableSceneData>>,
     pub manifold_info_map: Arc<SableManifoldInfoMap>,
+    pub reported_callback_collisions: Arc<CallbackCollisionBuffer>,
     pub current_step_vm: Option<Arc<JavaVM>>,
 }
 
 impl PhysicsHooks for SablePhysicsHooks {
     fn modify_solver_contacts(&self, context: &mut ContactModificationContext) {
-        if !VoxelColliderData::needs_hooks(*context.user_data) {
+        let ModifiableContacts::Rigid(manifold) = &mut context.contacts else {
+            return;
+        };
+
+        if !VoxelColliderData::needs_hooks(*manifold.user_data) {
             return;
         }
 
         let mut remove = false;
-        for contact in context.solver_contacts.iter_mut() {
+        for contact in manifold.solver_contacts.iter_mut() {
             let Some(collider_a) = context.colliders.get(context.collider1) else {
                 panic!("No collider A!");
             };
@@ -53,25 +61,25 @@ impl PhysicsHooks for SablePhysicsHooks {
                     .bodies
                     .get(handle)
                     .unwrap()
-                    .velocity_at_point(contact.point);
+                    .velocity_at_point(contact.anchor1);
                 velo_1 += self.get_fake_velocity(contact, collider_a, level_collider_a);
-                velocity += velo_1.dot(*context.normal);
+                velocity += velo_1.dot(*manifold.normal);
             }
             if let Some(handle) = context.rigid_body2 {
                 let mut velo_2 = context
                     .bodies
                     .get(handle)
                     .unwrap()
-                    .velocity_at_point(contact.point);
+                    .velocity_at_point(contact.anchor1);
                 velo_2 += self.get_fake_velocity(contact, collider_a, level_collider_a);
-                velocity -= velo_2.dot(*context.normal);
+                velocity -= velo_2.dot(*manifold.normal);
             }
 
             velocity = velocity.abs();
 
             let mut restitution: Real = 0.0;
 
-            let manifold_index = (*context.user_data >> 1) as usize;
+            let manifold_index = (*manifold.user_data >> 1) as usize;
 
             if let Some(level_collider_a) = level_collider_a {
                 let (add_velo, remove_a, friction_mult, block_restitution) = self
@@ -79,7 +87,7 @@ impl PhysicsHooks for SablePhysicsHooks {
                         collider_a.position(),
                         collider_a,
                         Some(level_collider_a),
-                        &contact.point,
+                        &contact.anchor1,
                         velocity,
                         manifold_index,
                         true,
@@ -96,7 +104,7 @@ impl PhysicsHooks for SablePhysicsHooks {
                         collider_b.position(),
                         collider_b,
                         Some(level_collider_b),
-                        &contact.point,
+                        &contact.anchor1,
                         velocity,
                         manifold_index,
                         false,
@@ -107,15 +115,16 @@ impl PhysicsHooks for SablePhysicsHooks {
                 restitution = restitution.max(block_restitution);
             }
 
-            tangent_velo -= *context.normal * tangent_velo.dot(*context.normal);
+            tangent_velo -= *manifold.normal * tangent_velo.dot(*manifold.normal);
 
             contact.tangent_velocity = tangent_velo;
-            contact.friction *= friction_multiplier;
-            contact.restitution = contact.restitution.max(restitution);
+
+            *manifold.friction *= friction_multiplier;
+            *manifold.restitution = manifold.restitution.max(restitution);
         }
 
         if remove {
-            context.solver_contacts.clear()
+            manifold.solver_contacts.clear()
         }
     }
 }
@@ -138,7 +147,7 @@ impl SablePhysicsHooks {
             if let Some(fake_velo) = collider_info.fake_velocities {
                 let transform = collider_a.position();
                 return transform.transform_vector(fake_velo.velocity_at_point(
-                    transform.inverse_transform_point(contact.point),
+                    transform.inverse_transform_point(contact.anchor1),
                     Vec3::ZERO,
                 ));
             };
@@ -158,7 +167,7 @@ impl SablePhysicsHooks {
     ) -> (Vec3, bool, Real, Real) {
         let state = crate::get_physics_state();
 
-        let (tangent_velo, center_of_mass, skip_contact_events) = {
+        let (mut tangent_velo, center_of_mass, skip_contact_events) = {
             let sable_data = self.sable_data.read().unwrap();
             let collider_info =
                 level_collider.and_then(|lc| lc.id.map(|id| &sable_data.level_colliders[&(id)]));
@@ -208,6 +217,7 @@ impl SablePhysicsHooks {
             .voxel_collider_map
             .voxel_colliders
             .get((block_id - 1) as usize);
+
         let mut friction_multiplier = 1.0;
         let mut restitution = 0.0;
 
@@ -219,58 +229,145 @@ impl SablePhysicsHooks {
         friction_multiplier *= voxel_collider_data.friction;
         restitution = voxel_collider_data.restitution;
 
-        let Some(contact_events) = voxel_collider_data.contact_events.as_ref() else {
-            return (tangent_velo, false, friction_multiplier, restitution);
-        };
+        if voxel_collider_data.dynamic {
+            let sable_data = self.sable_data.read().unwrap();
+            let collider_info =
+                level_collider.and_then(|lc| lc.id.map(|id| &sable_data.level_colliders[&(id)]));
+
+            let chunk_access: &dyn ChunkAccess = if let Some(info) = collider_info
+                && info.has_own_chunks()
+            {
+                info
+            } else {
+                &*sable_data
+            };
+
+            if let Some(chunk) =
+                chunk_access.get_chunk(block_coord.x >> 4, block_coord.y >> 4, block_coord.z >> 4)
+                && let Some(dynamic_info) = chunk.get_dynamic_collider_info(
+                    block_coord.x & 15,
+                    block_coord.y & 15,
+                    block_coord.z & 15,
+                )
+                && let Some(moving_surfaces) = &dynamic_info.moving_surfaces
+            {
+                let local_collision_pos = (block_coord_d - block_coord.as_dvec3()).as_vec3();
+
+                for surface in moving_surfaces {
+                    let surface_normal =
+                        Vec3::new(surface.normal_x, surface.normal_y, surface.normal_z);
+
+                    if local_collision_pos.dot(surface_normal) >= surface.distance {
+                        let motion =
+                            Vec3::new(surface.motion_x, surface.motion_y, surface.motion_z);
+
+                        tangent_velo += isometry.transform_vector(motion);
+                        break;
+                    }
+                }
+            }
+        }
 
         if skip_contact_events {
             return (tangent_velo, false, friction_multiplier, restitution);
         }
 
-        let Some(current_step_vm) = &self.current_step_vm else {
-            panic!("No current step env!");
-        };
+        let mut should_use_callback = true;
+        let mut remove_contact = false;
 
-        let Some(method) = &voxel_collider_data.contact_method else {
-            panic!("No contact method!");
-        };
+        if let Some(settings) = voxel_collider_data.velocity_settings {
+            if velocity > settings.min_velocity {
+                should_use_callback = true;
+                remove_contact = true;
+            }
+        }
 
-        let args = &[
-            JValue::Int(block_coord.x as jint),
-            JValue::Int(block_coord.y as jint),
-            JValue::Int(block_coord.z as jint),
-            JValue::Int(other_block_coord.x as jint),
-            JValue::Int(other_block_coord.y as jint),
-            JValue::Int(other_block_coord.z as jint),
-            JValue::Double(block_coord_d.x),
-            JValue::Double(block_coord_d.y),
-            JValue::Double(block_coord_d.z),
-            JValue::Double(velocity as jdouble),
-            JValue::Bool(has_other_block as jboolean),
-        ];
+        if should_use_callback {
+            if voxel_collider_data.contact_events.is_none() {
+                return (
+                    tangent_velo,
+                    remove_contact,
+                    friction_multiplier,
+                    restitution,
+                );
+            }
 
-        let args: Vec<jvalue> = args.iter().map(|v| v.as_jni()).collect();
+            if voxel_collider_data.contact_method.is_none() {
+                panic!("No contact method!");
+            }
 
-        let mut env = current_step_vm.get_env().unwrap();
-        let result =
-            unsafe { env.call_method_unchecked(contact_events, method, ReturnType::Array, &args) }
-                .unwrap();
-        let arr = JDoubleArray::from(JObject::try_from(result).unwrap());
-
-        let mut velo_arr: [jdouble; 4] = [0.0, 0.0, 0.0, 0.0];
-        env.get_double_array_region(arr, 0, &mut velo_arr).unwrap();
-
-        let velo = Vec3::new(
-            velo_arr[0] as Real,
-            velo_arr[1] as Real,
-            velo_arr[2] as Real,
-        );
+            let mut lock = self.reported_callback_collisions.0.lock().unwrap();
+            lock.push(ReportedCallbackCollision {
+                local_block_a: block_coord,
+                local_block_b: if has_other_block {
+                    Some(other_block_coord)
+                } else {
+                    None
+                },
+                local_impact_point: block_coord_d,
+                impact_velocity: velocity as f64,
+                block_id,
+            });
+        }
 
         (
-            tangent_velo + isometry.transform_vector(velo),
-            velo_arr[3] > 0.0,
+            tangent_velo,
+            remove_contact,
             friction_multiplier,
             restitution,
         )
+    }
+}
+
+pub fn run_collision_callbacks(env: &mut JNIEnv, collisions: &mut Vec<ReportedCallbackCollision>) {
+    if collisions.is_empty() {
+        return;
+    }
+
+    let state = crate::get_physics_state();
+
+    for collision in collisions.drain(..) {
+        let Some(Some(voxel_collider_data)) = state
+            .voxel_collider_map
+            .voxel_colliders
+            .get((collision.block_id - 1) as usize)
+        else {
+            continue;
+        };
+
+        let Some(contact_events) = voxel_collider_data.contact_events.as_ref() else {
+            continue;
+        };
+
+        let Some(method) = voxel_collider_data.contact_method.as_ref() else {
+            continue;
+        };
+
+        let other_block_coord = collision.local_block_b.unwrap_or(IVec3::ZERO);
+        let has_other_block = collision.local_block_b.is_some();
+
+        let args = [
+            JValue::Int(collision.local_block_a.x as jint).as_jni(),
+            JValue::Int(collision.local_block_a.y as jint).as_jni(),
+            JValue::Int(collision.local_block_a.z as jint).as_jni(),
+            JValue::Int(other_block_coord.x as jint).as_jni(),
+            JValue::Int(other_block_coord.y as jint).as_jni(),
+            JValue::Int(other_block_coord.z as jint).as_jni(),
+            JValue::Double(collision.local_impact_point.x as jdouble).as_jni(),
+            JValue::Double(collision.local_impact_point.y as jdouble).as_jni(),
+            JValue::Double(collision.local_impact_point.z as jdouble).as_jni(),
+            JValue::Double(collision.impact_velocity as jdouble).as_jni(),
+            JValue::Bool(has_other_block as jboolean).as_jni(),
+        ];
+
+        unsafe {
+            env.call_method_unchecked(
+                contact_events,
+                method,
+                ReturnType::Primitive(Primitive::Void),
+                &args,
+            )
+        }
+        .unwrap();
     }
 }

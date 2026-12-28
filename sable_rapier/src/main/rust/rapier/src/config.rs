@@ -45,16 +45,3 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_con
         .integration_parameters
         .num_internal_stabilization_iterations = num_internal_stabilization_iterations as usize;
 }
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_configMinIslandSize<
-    'local,
->(
-    _env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    island_size: jint,
-) {
-    get_physics_state_mut()
-        .integration_parameters
-        .min_island_size = island_size as usize;
-}

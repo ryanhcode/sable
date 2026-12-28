@@ -1,6 +1,5 @@
 package dev.ryanhcode.sable.physics.config;
 
-import dev.ryanhcode.sable.SableConfig;
 import dev.ryanhcode.sable.SableServerConfig;
 
 public class PhysicsConfigData {
@@ -21,11 +20,6 @@ public class PhysicsConfigData {
      * The natural frequency used by the springs for contact constraint regularization.
      */
     public double contactSpringFrequency = 40.0;
-
-    /**
-     * Minimum number of dynamic bodies in each active island.
-     */
-    public int minDynamicBodiesPerIsland = 128;
 
     /**
      * Physics ticks done per game tick in the physics pipeline.

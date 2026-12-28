@@ -7,7 +7,8 @@ use rapier3d::parry::query::details::{NormalConstraints, contact_manifold_cuboid
 use rapier3d::parry::query::{
     ClosestPoints, Contact, ContactManifold, ContactManifoldsWorkspace, DefaultQueryDispatcher,
     NonlinearRigidMotion, PersistentQueryDispatcher, QueryDispatcher, ShapeCastHit,
-    ShapeCastOptions, Unsupported,
+    ShapeCastOptions, ShapeDistance, ShapeIntersection, TypedWorkspaceData, Unsupported,
+    WorkspaceData,
 };
 use rapier3d::prelude::ShapeType::Custom;
 use rapier3d::prelude::{Aabb, Real};
@@ -31,6 +32,19 @@ const INTERIOR_COLLISION_SCALE_FACTOR: Real = 0.99;
 /// The distance at which we offset the normal of a collision point to check if it is inside a voxel collider
 /// to rule it as an interior collision
 const INTERIOR_COLLISION_CHECK_DISTANCE: f64 = 0.015;
+
+#[derive(Clone)]
+struct SableContactManifoldsWorkspace;
+
+impl WorkspaceData for SableContactManifoldsWorkspace {
+    fn as_typed_workspace_data(&self) -> TypedWorkspaceData<'_> {
+        TypedWorkspaceData::Custom
+    }
+
+    fn clone_dyn(&self) -> Box<dyn WorkspaceData> {
+        Box::new(self.clone())
+    }
+}
 
 #[derive(Clone)]
 pub struct SableDispatcher {
@@ -69,7 +83,7 @@ impl QueryDispatcher for SableDispatcher {
         _pos12: &Pose3,
         g1: &dyn Shape,
         g2: &dyn Shape,
-    ) -> Result<bool, Unsupported> {
+    ) -> Result<ShapeIntersection, Unsupported> {
         info!("intersect {:?} <-> {:?}", g1.shape_type(), g2.shape_type());
         Err(Unsupported)
     }
@@ -79,7 +93,7 @@ impl QueryDispatcher for SableDispatcher {
         _pos12: &Pose3,
         g1: &dyn Shape,
         g2: &dyn Shape,
-    ) -> Result<Real, Unsupported> {
+    ) -> Result<ShapeDistance, Unsupported> {
         info!("distance {:?} <-> {:?}", g1.shape_type(), g2.shape_type());
         Err(Unsupported)
     }
@@ -137,7 +151,7 @@ impl QueryDispatcher for SableDispatcher {
 
 impl<ContactData> PersistentQueryDispatcher<ContactManifoldData, ContactData> for SableDispatcher
 where
-    ContactData: Default + Copy,
+    ContactData: Default + Copy + Send + Sync,
 {
     fn contact_manifolds(
         &self,
@@ -146,10 +160,16 @@ where
         g2: &dyn Shape,
         prediction: Real,
         manifolds: &mut Vec<ContactManifold<ContactManifoldData, ContactData>>,
-        _workspace: &mut Option<ContactManifoldsWorkspace>,
+        workspace: &mut Option<ContactManifoldsWorkspace>,
     ) -> Result<(), Unsupported> {
         if g1.shape_type() != Custom && g2.shape_type() != Custom {
             return Err(Unsupported);
+        }
+
+        if workspace.is_none() {
+            *workspace = Some(ContactManifoldsWorkspace(Box::new(
+                SableContactManifoldsWorkspace,
+            )));
         }
 
         if g1.shape_type() == Custom && g2.shape_type() != Custom {
@@ -244,7 +264,7 @@ where
 }
 
 impl SableDispatcher {
-    fn static_world_vs_collider<ContactData: Default + Copy>(
+    fn static_world_vs_collider<ContactData: Default + Copy + Send + Sync>(
         &self,
         pos12: &Pose3,
         g1: &LevelCollider,
@@ -295,25 +315,28 @@ impl SableDispatcher {
                         continue;
                     }
 
-                    let voxel_collider_data = &physics_state
+                    let voxel_collider_data = physics_state
                         .voxel_collider_map
-                        .get((block_id - 1) as usize, IVec3::new(x, y, z));
+                        .get((block_id - 1) as usize);
 
-                    if voxel_collider_data.is_none() {
+                    let Some(voxel_collider_data) = voxel_collider_data else {
                         continue;
-                    }
-
-                    let Some(voxel_collider_data) = &voxel_collider_data else {
-                        unreachable!()
                     };
 
                     if voxel_collider_data.is_fluid {
                         continue;
                     }
 
-                    for (min_x, min_y, min_z, max_x, max_y, max_z) in
-                        &voxel_collider_data.collision_boxes
-                    {
+                    let dynamic_collider_info = if voxel_collider_data.dynamic {
+                        chunk.get_dynamic_collider_info(x & 15, y & 15, z & 15)
+                    } else {
+                        None
+                    };
+                    let collision_boxes = dynamic_collider_info
+                        .and_then(|info| info.box_overrides.as_deref())
+                        .unwrap_or(&voxel_collider_data.collision_boxes);
+
+                    for (min_x, min_y, min_z, max_x, max_y, max_z) in collision_boxes {
                         if manifolds.len() <= manifold_index {
                             manifolds.push(ContactManifold::new());
                         }
@@ -500,16 +523,24 @@ impl SableDispatcher {
                 continue;
             }
 
-            let voxel_collider_data = &physics_state.voxel_collider_map.get(
-                (block_id - 1) as usize,
-                IVec3::new(static_x, static_y, static_z),
-            );
+            let voxel_collider_data = physics_state
+                .voxel_collider_map
+                .get((block_id - 1) as usize);
 
-            let Some(voxel_collider_data) = &voxel_collider_data else {
+            let Some(voxel_collider_data) = voxel_collider_data else {
                 continue;
             };
 
-            for (min_x, min_y, min_z, max_x, max_y, max_z) in &voxel_collider_data.collision_boxes {
+            let dynamic_collider_info = if voxel_collider_data.dynamic {
+                chunk.get_dynamic_collider_info(static_x & 15, static_y & 15, static_z & 15)
+            } else {
+                None
+            };
+            let collision_boxes = dynamic_collider_info
+                .and_then(|info| info.box_overrides.as_deref())
+                .unwrap_or(&voxel_collider_data.collision_boxes);
+
+            for (min_x, min_y, min_z, max_x, max_y, max_z) in collision_boxes {
                 if manifolds.len() <= manifold_index {
                     manifolds.push(ContactManifold::new());
                 }
@@ -550,14 +581,26 @@ impl SableDispatcher {
                     continue;
                 }
 
-                let other_voxel_collider_data = &physics_state.voxel_collider_map.get(
-                    (other_block_id - 1) as usize,
-                    IVec3::new(other_bx, other_by, other_bz),
-                );
+                let other_voxel_collider_data = physics_state
+                    .voxel_collider_map
+                    .get((other_block_id - 1) as usize);
 
-                let Some(other_voxel_collider_data) = &other_voxel_collider_data else {
+                let Some(other_voxel_collider_data) = other_voxel_collider_data else {
                     continue;
                 };
+
+                let other_dynamic_collider_info = if other_voxel_collider_data.dynamic {
+                    other_chunk.get_dynamic_collider_info(
+                        other_bx & 15,
+                        other_by & 15,
+                        other_bz & 15,
+                    )
+                } else {
+                    None
+                };
+                let other_collision_boxes = other_dynamic_collider_info
+                    .and_then(|info| info.box_overrides.as_deref())
+                    .unwrap_or(&other_voxel_collider_data.collision_boxes);
 
                 for (
                     other_min_x,
@@ -566,7 +609,7 @@ impl SableDispatcher {
                     other_max_x,
                     other_max_y,
                     other_max_z,
-                ) in &other_voxel_collider_data.collision_boxes
+                ) in other_collision_boxes
                 {
                     if manifolds.len() <= manifold_index {
                         manifolds.push(ContactManifold::new());
@@ -825,7 +868,7 @@ fn is_inside_voxel_collider(
 
     let voxel_data = physics_state
         .voxel_collider_map
-        .get((block_id - 1) as usize, block_pos);
+        .get((block_id - 1) as usize);
 
     let Some(voxel_data) = voxel_data else {
         return false;
@@ -835,9 +878,18 @@ fn is_inside_voxel_collider(
         return false;
     }
 
+    let dynamic_collider_info = if voxel_data.dynamic {
+        chunk.get_dynamic_collider_info(block_pos.x & 15, block_pos.y & 15, block_pos.z & 15)
+    } else {
+        None
+    };
+    let collision_boxes = dynamic_collider_info
+        .and_then(|info| info.box_overrides.as_deref())
+        .unwrap_or(&voxel_data.collision_boxes);
+
     let local_pos = world_pos - block_pos.as_dvec3();
 
-    for &(min_x, min_y, min_z, max_x, max_y, max_z) in &voxel_data.collision_boxes {
+    for &(min_x, min_y, min_z, max_x, max_y, max_z) in collision_boxes {
         if local_pos.x as Real >= min_x
             && local_pos.x as Real <= max_x
             && local_pos.y as Real >= min_y

@@ -21,16 +21,6 @@ public class SableConfigCommands {
     public static void register(final LiteralArgumentBuilder<CommandSourceStack> sableBuilder, final CommandBuildContext buildContext) {
 
         sableBuilder.then(Commands.literal("config")
-                .then(Commands.literal("min_island_size")
-                        .then(Commands.argument("size", IntegerArgumentType.integer(0, Integer.MAX_VALUE))
-                                .executes(ctx -> {
-                                    final SubLevelPhysicsSystem physicsSystem = SubLevelContainer.getContainer(ctx.getSource().getLevel()).physicsSystem();
-                                    final PhysicsConfigData config = physicsSystem.getConfig();
-                                    config.minDynamicBodiesPerIsland = IntegerArgumentType.getInteger(ctx, "size");
-                                    physicsSystem.onConfigUpdated();
-                                    return 0;
-                                }))
-                )
                 .then(Commands.literal("contact_spring_natural_frequency")
                         .then(Commands.argument("natural_frequency", FloatArgumentType.floatArg(0.0f))
                                 .executes(ctx -> {

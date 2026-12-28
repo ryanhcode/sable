@@ -91,10 +91,9 @@ pub fn compute_buoyancy(scene: &PhysicsScene) {
                 continue;
             }
 
-            let voxel_collider_data =
-                &collider_map.get((block_id - 1) as usize, dynamic_pos.clone());
+            let voxel_collider_data = collider_map.get((block_id - 1) as usize);
 
-            let Some(voxel_collider_data) = &voxel_collider_data else {
+            let Some(voxel_collider_data) = voxel_collider_data else {
                 continue;
             };
 

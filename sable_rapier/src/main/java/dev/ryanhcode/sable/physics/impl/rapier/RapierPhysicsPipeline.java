@@ -1,6 +1,7 @@
 package dev.ryanhcode.sable.physics.impl.rapier;
 
 import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.api.block.BlockSubLevelDynamicCollider;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.physics.PhysicsPipelineBody;
 import dev.ryanhcode.sable.api.physics.constraint.*;
@@ -16,6 +17,7 @@ import dev.ryanhcode.sable.companion.math.*;
 import dev.ryanhcode.sable.physics.chunk.VoxelNeighborhoodState;
 import dev.ryanhcode.sable.physics.config.PhysicsConfigData;
 import dev.ryanhcode.sable.physics.impl.rapier.box.RapierBoxHandle;
+import dev.ryanhcode.sable.physics.impl.rapier.collider.RapierDynamicVoxelColliderData;
 import dev.ryanhcode.sable.physics.impl.rapier.collider.RapierVoxelColliderBakery;
 import dev.ryanhcode.sable.physics.impl.rapier.collider.RapierVoxelColliderData;
 import dev.ryanhcode.sable.physics.impl.rapier.constraint.fixed.RapierFixedConstraintHandle;
@@ -34,10 +36,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
-import it.unimi.dsi.fastutil.objects.ReferenceList;
+import it.unimi.dsi.fastutil.objects.*;
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
@@ -337,6 +336,8 @@ public class RapierPhysicsPipeline implements PhysicsPipeline {
 
         final SectionPos sectionPos = SectionPos.of(x, y, z);
 
+        ObjectList<BlockPos> dynamicColliderBlocks = null;
+
         // if it's only air, all zeros will do. it'll default to empty neighborhood state and 0 (empty) collider ID
         if (!section.hasOnlyAir()) {
             final LevelChunk chunk = this.accelerator.getChunk(x, z);
@@ -345,8 +346,17 @@ public class RapierPhysicsPipeline implements PhysicsPipeline {
                 for (int bz = 0; bz < 16; bz++) {
                     for (int by = 0; by < 16; by++) {
                         final BlockPos globalPos = new BlockPos(bx, by, bz).offset(sectionPos.minBlockX(), sectionPos.minBlockY(), sectionPos.minBlockZ());
+                        final BlockState blockState = this.accelerator.getBlockState(globalPos);
                         final VoxelNeighborhoodState state = VoxelNeighborhoodState.getState(this.accelerator, globalPos, chunk);
-                        final RapierVoxelColliderData colliderData = this.colliderBakery.getPhysicsDataForBlock(this.accelerator.getBlockState(globalPos));
+                        final RapierVoxelColliderData colliderData = this.colliderBakery.getPhysicsDataForBlock(blockState);
+
+                        if (blockState.getBlock() instanceof BlockSubLevelDynamicCollider) {
+                            if (dynamicColliderBlocks == null) {
+                                dynamicColliderBlocks = new ObjectArrayList<>();
+                            }
+
+                            dynamicColliderBlocks.add(globalPos);
+                        }
 
                         final int index = bx + (bz << 4) + (by << 8);
 
@@ -363,6 +373,17 @@ public class RapierPhysicsPipeline implements PhysicsPipeline {
 
         if (plot != null && uploadDataIfGlobal) id = Rapier3D.getID(((ServerSubLevel) plot.getSubLevel()));
         Rapier3D.addChunk(this.scene.handle(), x, y, z, array, global, id);
+
+        // TODO: can we do this whole thing better?
+        if (dynamicColliderBlocks != null) {
+            for (final BlockPos dynamicPos : dynamicColliderBlocks) {
+                final BlockState blockState = this.accelerator.getBlockState(dynamicPos);
+
+                if (blockState.getBlock() instanceof final BlockSubLevelDynamicCollider dynamicCollider) {
+                    this.updateBlockDynamicCollider(dynamicPos.getX(), dynamicPos.getY(), dynamicPos.getZ(), blockState, dynamicCollider);
+                }
+            }
+        }
     }
 
     /**
@@ -404,6 +425,30 @@ public class RapierPhysicsPipeline implements PhysicsPipeline {
 
         final int colliderValue = colliderData == null ? 0 : colliderData.handle() + 1;
         Rapier3D.changeBlock(this.scene.handle(), x, y, z, packBlockState(state, colliderValue));
+
+        if (newState.getBlock() instanceof final BlockSubLevelDynamicCollider dynamicCollider) {
+            this.updateBlockDynamicCollider(x, y, z, newState, dynamicCollider);
+        }
+    }
+
+    @Override
+    public void updateBlockDynamicCollider(final int x, final int y, final int z, final BlockState state) {
+        if (this.scene == null) {
+            return;
+        }
+
+        if (state.getBlock() instanceof final BlockSubLevelDynamicCollider dynamicCollider) {
+            this.updateBlockDynamicCollider(x, y, z, state, dynamicCollider);
+        } else {
+            Rapier3D.clearDynamicColliderInfo(this.scene.handle(), x, y, z);
+        }
+    }
+
+    private void updateBlockDynamicCollider(final int x, final int y, final int z, final BlockState state, final BlockSubLevelDynamicCollider dynamicCollider) {
+        final RapierDynamicVoxelColliderData dynamicData = new RapierDynamicVoxelColliderData(this.scene.handle(), x, y, z);
+
+        dynamicData.clear();
+        dynamicCollider.sable$buildDynamicCollider(this.level, x, y, z, state, dynamicData);
     }
 
     @Override
@@ -562,7 +607,6 @@ public class RapierPhysicsPipeline implements PhysicsPipeline {
     public void updateConfigFrom(final PhysicsConfigData data) {
         Rapier3D.configFrequencyAndDamping(data.contactSpringFrequency, data.contactSpringDampingRatio);
         Rapier3D.configSolverIterations(data.solverIterations, data.pgsIterations, data.stabilizationIterations);
-        Rapier3D.configMinIslandSize(data.minDynamicBodiesPerIsland);
     }
 
     /**

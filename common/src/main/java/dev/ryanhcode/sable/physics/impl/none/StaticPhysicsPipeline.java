@@ -13,6 +13,7 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import org.jetbrains.annotations.NotNull;
 import org.joml.Quaterniondc;
 import org.joml.Vector3dc;
 
@@ -104,6 +105,11 @@ public class StaticPhysicsPipeline implements PhysicsPipeline {
 
     @Override
     public void handleBlockChange(final SectionPos sectionPos, final LevelChunkSection chunk, final int x, final int y, final int z, final BlockState oldState, final BlockState newState) {
+        // no-op
+    }
+
+    @Override
+    public void updateBlockDynamicCollider(final int x, final int y, final int z, @NotNull final BlockState state) {
         // no-op
     }
 

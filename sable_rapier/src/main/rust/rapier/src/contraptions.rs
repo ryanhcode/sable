@@ -152,6 +152,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_set
         let isometry = Pose3 {
             rotation: quat,
             translation,
+            padding: 0,
         };
 
         // if (info.static_mount.is_some()) {
@@ -247,6 +248,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_rem
             info.collider,
             &mut sim_data.island_manager,
             &mut sim_data.rigid_body_set,
+            &mut sim_data.soft_body_set,
             true,
         );
 
@@ -257,6 +259,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_rem
                 &mut sim_data.collider_set,
                 &mut sim_data.impulse_joint_set,
                 &mut sim_data.multibody_joint_set,
+                &mut sim_data.soft_body_set,
                 true,
             );
         }

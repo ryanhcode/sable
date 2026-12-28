@@ -1,6 +1,5 @@
 package dev.ryanhcode.sable.physics.callback;
 
-import dev.ryanhcode.sable.companion.math.JOMLConversion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -16,12 +15,17 @@ public class BellBlockCallback extends FragileBlockCallback {
     public BellBlockCallback() {}
 
     @Override
+    public boolean sable$shouldRemoveContacts() {
+        return false;
+    }
+
+    @Override
     public boolean shouldTriggerFor(final BlockState state) {
         return state.getBlock() instanceof BellBlock;
     }
 
     @Override
-    public CollisionResult onHit(final ServerLevel level, final BlockPos pos, final BlockState state, final Vector3d hitPos) {
+    public void onHit(final ServerLevel level, final BlockPos pos, final BlockState state, final Vector3d hitPos) {
         final Vec3 hitDir = pos.getCenter().subtract(hitPos.x, hitPos.y, hitPos.z);
         final Direction facing = state.getValue(BellBlock.FACING);
         final BellAttachType attachment = state.getValue(BellBlock.ATTACHMENT);
@@ -36,7 +40,5 @@ public class BellBlockCallback extends FragileBlockCallback {
 
         final Direction direction = Direction.getNearest(hitDir.x * xMul, 0.0, hitDir.z * zMul);
         ((BellBlock) state.getBlock()).attemptToRing(level, pos, direction.getOpposite());
-
-        return new CollisionResult(JOMLConversion.ZERO, false);
     }
 }
