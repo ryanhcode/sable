@@ -39,14 +39,20 @@ dependencies {
     include(modApi("dev.ryanhcode.sable-companion:sable-companion-fabric-$minecraft_version:$sable_companion_version"))
 
     modCompileOnly "net.caffeinemc:sodium-fabric:${rootProject.sodium_version}"
-    modCompileOnly "maven.modrinth:distanthorizons:${rootProject.distant_horizons_version}"
     modCompileOnly "maven.modrinth:sodium-extras:fabric-${minecraft_version}-$sodiumextras_version"
     modCompileOnly "maven.modrinth:shoulder-surfing-reloaded:${minecraft_version}-${project.shouldersurfing_version}+fabric"
+    compileOnly "maven.modrinth:iris:$iris_version"
+    compileOnly "cc.tweaked:cc-tweaked-$minecraft_version-forge:$cc_tweaked_version"
+    compileOnly("io.github.mortuusars.exposure:exposure-${minecraft_version}-neoforge:${exposure_version}") { transitive = false }
+    compileOnly("maven.modrinth:jade:${project.jade_version}+neoforge") { transitive = false }
+    compileOnly("maven.modrinth:jade-addons-forge:${project.jade_addons_version}+neoforge") { transitive = false }
+    compileOnly("maven.modrinth:moonlight:${project.moonlight_version}-neoforge")
+    compileOnly("curse.maven:vista-1368607:$vista_version")
 
     include(modApi("foundry.veil:veil-fabric-${project.minecraft_version}:${project.veil_version}"))
     modCompileOnly("foundry.imguimc:imguimc-fabric-${project.minecraft_version}:${project.imguimc_version}")
 
-    runtimeOnly(project(path: ":sable_rapier", configuration: "runtimeElements"))
+    localRuntime(project(path: ":sable_rapier", configuration: "runtimeElements"))
 
     include(modApi("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forgeconfigapiport_version}")) //source: https://github.com/Fuzss/forgeconfigapiport-fabric
 }
@@ -86,6 +92,11 @@ loom {
 }
 
 repositories {
-    mavenLocal()
-    maven { url = "https://maven.quiltmc.org/repository/release" }
+    maven {
+        name = 'QuiltMC'
+        url = "https://maven.quiltmc.org/repository/release"
+        content {
+            includeGroupAndSubgroups 'org.quiltmc'
+        }
+    }
 }

@@ -67,4 +67,14 @@ dependencies {
 
     //source: https://github.com/Fuzss/forgeconfigapiport
     implementation "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${forgeconfigapiport_version}"
+
+    compileOnly "net.caffeinemc:sodium-neoforge-mod:$sodium_version"
+    compileOnly "maven.modrinth:iris:$iris_version"
+    compileOnly "cc.tweaked:cc-tweaked-$minecraft_version-forge:$cc_tweaked_version"
+    compileOnly("io.github.mortuusars.exposure:exposure-${minecraft_version}-neoforge:${exposure_version}") { transitive = false }
+    compileOnly("maven.modrinth:jade:${project.jade_version}+neoforge") { transitive = false }
+    compileOnly("maven.modrinth:jade-addons-forge:${project.jade_addons_version}+neoforge") { transitive = false }
+    compileOnly("maven.modrinth:moonlight:${project.moonlight_version}-neoforge")
+    compileOnly("curse.maven:vista-1368607:$vista_version")
+    compileOnly("maven.modrinth:shoulder-surfing-reloaded:${minecraft_version}-${project.shouldersurfing_version}+neoforge") { transitive = false }
 }

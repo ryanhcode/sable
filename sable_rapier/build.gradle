@@ -207,10 +207,6 @@ tasks.register('packRustNatives', Zip) {
     }
 }
 
-repositories {
-    mavenCentral()
-}
-
 neoForge {
     neoFormVersion = neo_form_version
 

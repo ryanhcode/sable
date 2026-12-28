@@ -50,11 +50,42 @@ repositories {
     maven {
         name = 'BlameJared'
         url = 'https://maven.blamejared.com'
+        content {
+            includeGroup 'foundry.veil'
+            includeGroup 'foundry.imguimc'
+            includeGroup 'gg.moonflower'
+            includeGroupAndSubgroups 'com.blamejared'
+            includeGroupAndSubgroups 'io.github.ocelot'
+        }
     }
 
-    maven { url = "https://maven.ithundxr.dev/hidden" } // Registrate
-    maven { url = "https://maven.ithundxr.dev/snapshots" } // Registrate
-    maven { url = "https://maven.createmod.net" } // Ponder
+    maven {
+        name = 'Thunder Hidden'
+        url = "https://maven.ithundxr.dev/hidden"
+        content {
+            includeGroup 'com.tterrag.registrate'
+        }
+    }
+
+    maven {
+        name = 'Thunder Snapshots'
+        url = "https://maven.ithundxr.dev/snapshots"
+        content {
+            includeGroup 'com.tterrag.registrate'
+        }
+    }
+
+    maven {
+        name = 'Create'
+        url = "https://maven.createmod.net"
+
+        content {
+            includeGroup 'com.simibubi.create'
+            includeGroup 'net.createmod.ponder'
+            includeGroup 'net.createmod.catnip'
+            includeGroup 'dev.engine-room.flywheel'
+        }
+    }
 
     exclusiveContent {
         forRepository {
@@ -71,6 +102,7 @@ repositories {
     exclusiveContent {
         forRepository {
             maven {
+                name = "Cursemaven"
                 url = "https://cursemaven.com"
             }
         }
@@ -79,22 +111,44 @@ repositories {
         }
     }
 
-    maven { url = "https://maven.tterrag.com" } // Flywheel
+    maven {
+        name = 'tterrag'
+        url = "https://maven.tterrag.com"
+        content {
+            includeGroup 'com.tterrag.registrate'
+            includeGroup 'dev.engine-room.flywheel'
+        }
+    }
 
     maven {
+        name = 'SquidDev'
         url = "https://maven.squiddev.cc"
         content {
             includeGroup("cc.tweaked")
         }
     }
-    maven { url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/" }
+    maven {
+        name = 'Fuzs Mod Resources'
+        url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
+        content {
+            includeGroupAndSubgroups 'fuzs'
+        }
+    }
 
     maven {
-        name = "Mortuusars Github Maven"
+        name = "Mortuusars"
         url = "https://raw.githubusercontent.com/mortuusars/resources/main/maven/"
+        content {
+            includeGroupAndSubgroups 'io.github.mortuusars'
+        }
     }
     maven {
+        name = 'RyanHCode'
         url = "https://maven.ryanhcode.dev/releases"
+        content {
+            includeGroupAndSubgroups 'dev.ryanhcode'
+            includeGroupAndSubgroups 'foundry'
+        }
     }
 
     exclusiveContent { // Sodium
@@ -108,19 +162,6 @@ repositories {
             includeGroup("net.caffeinemc")
         }
     }
-}
-
-dependencies {
-    compileOnly "net.caffeinemc:sodium-neoforge-mod:$sodium_version"
-    compileOnly "maven.modrinth:iris:$iris_version"
-    compileOnly "maven.modrinth:distanthorizons:$distant_horizons_version"
-    compileOnly("cc.tweaked:cc-tweaked-$minecraft_version-forge:$cc_tweaked_version")
-    compileOnly("io.github.mortuusars.exposure:exposure-${minecraft_version}-neoforge:${exposure_version}") { transitive = false }
-    compileOnly("maven.modrinth:jade:${project.jade_version}+neoforge") { transitive = false }
-    compileOnly("maven.modrinth:jade-addons-forge:${project.jade_addons_version}+neoforge") { transitive = false }
-    compileOnly("maven.modrinth:moonlight:${project.moonlight_version}-neoforge")
-    compileOnly("curse.maven:vista-1368607:$vista_version")
-    compileOnly("maven.modrinth:shoulder-surfing-reloaded:${minecraft_version}-${project.shouldersurfing_version}+neoforge") { transitive = false }
 }
 
 sourcesJar {
