@@ -66,7 +66,7 @@ pub fn tick(scene: &PhysicsScene) {
                     .impulse_joint_set
                     .get_mut(attachment.joint, false)
                     .unwrap();
-                impulse_joint.data.set_local_anchor1(local_anchor.as_vec3());
+                impulse_joint.data.set_local_anchor1(local_anchor);
             }
         }
 
@@ -86,7 +86,7 @@ pub fn tick(scene: &PhysicsScene) {
                     .impulse_joint_set
                     .get_mut(attachment.joint, false)
                     .unwrap();
-                impulse_joint.data.set_local_anchor1(local_anchor.as_vec3());
+                impulse_joint.data.set_local_anchor1(local_anchor);
             }
         }
     }

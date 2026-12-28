@@ -1,7 +1,7 @@
 use crate::collider::LevelCollider;
 use log::info;
 use rapier3d::geometry::{ContactManifoldData, Shape};
-use rapier3d::glamx::{DVec3, IVec3, Pose3};
+use rapier3d::glamx::{DVec3, IVec3, DPose3};
 use rapier3d::math::Vec3;
 use rapier3d::parry::query::details::{NormalConstraints, contact_manifold_cuboid_cuboid_shapes};
 use rapier3d::parry::query::{
@@ -66,7 +66,7 @@ impl SableDispatcher {
 impl QueryDispatcher for SableDispatcher {
     fn intersection_test(
         &self,
-        _pos12: &Pose3,
+        _pos12: &DPose3,
         g1: &dyn Shape,
         g2: &dyn Shape,
     ) -> Result<bool, Unsupported> {
@@ -76,7 +76,7 @@ impl QueryDispatcher for SableDispatcher {
 
     fn distance(
         &self,
-        _pos12: &Pose3,
+        _pos12: &DPose3,
         g1: &dyn Shape,
         g2: &dyn Shape,
     ) -> Result<Real, Unsupported> {
@@ -86,7 +86,7 @@ impl QueryDispatcher for SableDispatcher {
 
     fn contact(
         &self,
-        _pos12: &Pose3,
+        _pos12: &DPose3,
         g1: &dyn Shape,
         g2: &dyn Shape,
         _prediction: Real,
@@ -97,7 +97,7 @@ impl QueryDispatcher for SableDispatcher {
 
     fn closest_points(
         &self,
-        _pos12: &Pose3,
+        _pos12: &DPose3,
         g1: &dyn Shape,
         g2: &dyn Shape,
         _max_dist: Real,
@@ -112,7 +112,7 @@ impl QueryDispatcher for SableDispatcher {
 
     fn cast_shapes(
         &self,
-        _pos12: &Pose3,
+        _pos12: &DPose3,
         _local_vel12: Vec3,
         _g1: &dyn Shape,
         _g2: &dyn Shape,
@@ -141,7 +141,7 @@ where
 {
     fn contact_manifolds(
         &self,
-        pos12: &Pose3,
+        pos12: &DPose3,
         g1: &dyn Shape,
         g2: &dyn Shape,
         prediction: Real,
@@ -225,7 +225,7 @@ where
 
     fn contact_manifold_convex_convex(
         &self,
-        _pos12: &Pose3,
+        _pos12: &DPose3,
         _g1: &dyn Shape,
         _g2: &dyn Shape,
         _normal_constraints1: Option<&dyn NormalConstraints>,
@@ -246,7 +246,7 @@ where
 impl SableDispatcher {
     fn static_world_vs_collider<ContactData: Default + Copy>(
         &self,
-        pos12: &Pose3,
+        pos12: &DPose3,
         g1: &LevelCollider,
         g2: &dyn Shape,
         prediction: Real,
@@ -431,7 +431,7 @@ impl SableDispatcher {
 
     fn world_vs_world<ContactData: Default + Copy>(
         &self,
-        pos12: &Pose3,
+        pos12: &DPose3,
         g1: &LevelCollider,
         g2: &LevelCollider,
         prediction: Real,
@@ -702,8 +702,8 @@ impl SableDispatcher {
             let local_bounds_max = body.local_bounds_max.unwrap();
 
             let body_aabb = Aabb::new(
-                (local_bounds_min.as_dvec3() - center_of_mass).as_vec3() - prediction,
-                (local_bounds_max.as_dvec3() - center_of_mass).as_vec3() - prediction,
+                local_bounds_min.as_dvec3() - center_of_mass - prediction,
+                local_bounds_max.as_dvec3() - center_of_mass - prediction,
             );
 
             local_aabb = local_aabb.intersection(&body_aabb).unwrap_or(local_aabb);
@@ -719,8 +719,8 @@ impl SableDispatcher {
         center_of_mass: DVec3,
         prediction: Real,
     ) -> (IVec3, IVec3) {
-        let mins = aabb.mins.as_dvec3() + center_of_mass - prediction as f64;
-        let maxs = aabb.maxs.as_dvec3() + center_of_mass + prediction as f64;
+        let mins = aabb.mins + center_of_mass - prediction;
+        let maxs = aabb.maxs + center_of_mass + prediction;
 
         let local_min = mins.floor().as_ivec3();
         let local_max = maxs.floor().as_ivec3();
@@ -770,8 +770,8 @@ fn is_interior_collision<ManifoldData: Default + Clone, ContactData: Default + C
             || (collider_info_1.unwrap().local_bounds_min.unwrap()
                 != collider_info_1.unwrap().local_bounds_max.unwrap())
         {
-            let world_p1 = (point.local_p1 * 0.997 + center).as_dvec3() + center_of_mass_1;
-            let normal1 = manifold.local_n1.as_dvec3();
+            let world_p1 = point.local_p1 * 0.997 + center + center_of_mass_1;
+            let normal1 = manifold.local_n1;
 
             let displaced_p1 = world_p1 + normal1 * 0.01;
 
@@ -781,11 +781,10 @@ fn is_interior_collision<ManifoldData: Default + Clone, ContactData: Default + C
         }
 
         if collider_info_2.local_bounds_min.unwrap() != collider_info_2.local_bounds_max.unwrap() {
-            let normal2 = manifold.local_n2.as_dvec3();
+            let normal2 = manifold.local_n2;
 
             // we have to "pull in the points" a tiny bit incase they're outside of the block slightly off-normal
-            let world_p2 = (point.local_p2 * INTERIOR_COLLISION_SCALE_FACTOR + other_center)
-                .as_dvec3()
+            let world_p2 = point.local_p2 * INTERIOR_COLLISION_SCALE_FACTOR + other_center
                 + center_of_mass_2;
 
             let displaced_p2 = world_p2 + normal2 * INTERIOR_COLLISION_CHECK_DISTANCE;

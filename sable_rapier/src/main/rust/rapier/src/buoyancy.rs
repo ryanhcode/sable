@@ -54,7 +54,7 @@ pub fn compute_buoyancy(scene: &PhysicsScene) {
         let complex = (local_bounds_max - local_bounds_min).element_sum() < 10;
         for (static_pos, dynamic_pos) in pairs.iter() {
             let local_pos = dynamic_pos.as_dvec3() + 0.5;
-            let local_pos = (local_pos - center_of_mass).as_vec3();
+            let local_pos = local_pos - center_of_mass;
 
             if complex {
                 for i in 0..8 {
@@ -151,7 +151,7 @@ fn do_drag(
     let point = body.position().transform_point(*point);
 
     let overlap = Aabb::new(point - size, point + size)
-        .intersection(&Aabb::new(static_pos.as_vec3(), static_pos.as_vec3() + 1.0));
+        .intersection(&Aabb::new(static_pos.as_dvec3(), static_pos.as_dvec3() + 1.0));
 
     if overlap.is_none() {
         return;
