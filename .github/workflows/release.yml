@@ -1,34 +1,160 @@
 name: Release
-on: [workflow_dispatch] # Manual trigger
+on:
+  workflow_dispatch: 
+    inputs:
+      dry_run:
+        description: "Dry run (build, test, verify JARs & approval without publishing)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
-
+  
 jobs:
-  build:
+  prepare:
+    name: Prepare
     runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/openjdk/jdk:21-ubuntu
-      options: --user root
+    outputs:
+      version: ${{ steps.props.outputs.version }}
+      mc_version: ${{ steps.props.outputs.mc_version }}
+      java_version: ${{ steps.props.outputs.java_version }}
+      mod_name: ${{ steps.props.outputs.mod_name }}
+      full_version: ${{ steps.props.outputs.full_version }}
+      tag_name: ${{ steps.props.outputs.tag_name }}
     steps:
-      - name: Checkout sources
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Read gradle.properties
+        id: props
+        run: |
+          prop() {
+            awk -F= -v k="$1" '$1 == k { sub(/^[^=]*=/, ""); gsub(/\r/, ""); print; exit }' gradle.properties
+          }
+
+          VERSION=$(prop version)
+          MC_VERSION=$(prop minecraft_version)
+          JAVA_VERSION=$(prop java_version)
+          MOD_NAME=$(prop mod_name)
+
+          if [ -z "$VERSION" ] || [ -z "$MC_VERSION" ]; then
+            echo "::error::Failed to read version or minecraft_version from gradle.properties"
+            exit 1
+          fi
+
+          FULL_VERSION="${VERSION}+mc${MC_VERSION}"
+          TAG_NAME="mc${MC_VERSION}-${VERSION}"
+
+          {
+            echo "version=${VERSION}"
+            echo "mc_version=${MC_VERSION}"
+            echo "java_version=${JAVA_VERSION}"
+            echo "mod_name=${MOD_NAME}"
+            echo "full_version=${FULL_VERSION}"
+            echo "tag_name=${TAG_NAME}"
+          } >> "$GITHUB_OUTPUT"
+
+          if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
+            if [ "${{ inputs.dry_run }}" = "true" ]; then
+              echo "::warning::Tag $TAG_NAME already exists (continuing due to dry_run)"
+            else
+              echo "::error::Tag $TAG_NAME already exists!"
+              exit 1
+            fi
+          fi
+  build:
+    name: Build (${{ matrix.loader }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [fabric, neoforge]
+    steps:
+      - name: Checkout
         uses: actions/checkout@v6
+
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: 21
-          cache: gradle
+
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+
       - name: Make Gradle Wrapper Executable
         run: chmod +x ./gradlew
-      - name: Execute Gradle build
-        run: ./gradlew build
-      - name: Publish mods
-        run: ./gradlew publishMods
+
+      - name: Build
+        run: ./gradlew ${{ matrix.loader }}:build
+
+      - name: Upload ${{ matrix.loader }} JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: sable-${{ matrix.loader }}
+          path: ${{ matrix.loader }}/build/libs/sable-${{ matrix.loader }}-${{ needs.prepare.outputs.mc_version }}-${{ needs.prepare.outputs.version }}.jar
+          if-no-files-found: error
+
+  test:
+    name: GameTests (neoforge)
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Make Gradle Wrapper Executable
+        run: chmod +x ./gradlew
+
+      - name: Run GameTests (neoforge)
+        run: ./gradlew :neoforge:runGameTest
+  
+  notify-ready:
+    name: Notify Discord
+    needs: [prepare, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Send review message to dev Discord
         env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          WEBHOOK_URL: ${{ secrets.DEV_DISCORD_WEBHOOK }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          MC_VERSION: ${{ needs.prepare.outputs.mc_version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          PREFIX=""
+          [ "$DRY_RUN" = "true" ] && PREFIX="DRY RUN "
+          CHANGELOG=$(cat changelog.md)
+
+          CONTENT=$(cat <<EOF
+          ## ${PREFIX}Release workflow awaiting approval
+          Version: ${VERSION} (mc${MC_VERSION})
+          <${RUN_URL}>
+
+          ## Changelog:
+          ${CHANGELOG}
+          EOF
+          )
+
+          PAYLOAD=$(jq -n --arg content "$CONTENT" '{content: $content}')
+          curl -fsSL -H "Content-Type: application/json" -X POST "$WEBHOOK_URL" -d "$PAYLOAD"
+
+  approve:
+    name: Await Approval
+    needs: notify-ready
+    runs-on: ubuntu-latest
+    environment: release-approval
+    steps:
+      - run: echo "Release approved!"

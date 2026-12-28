@@ -1,4 +1,4 @@
-name: Build & Test
+name: Build & Run GameTests
 
 on:
   push:
@@ -44,6 +44,6 @@ jobs:
       - name: Build
         run: ./gradlew ${{ matrix.loader }}:build
 
-      - name: Run Game Tests
+      - name: Run GameTests
         if: matrix.loader == 'neoforge'
         run: ./gradlew neoforge:runGameTest
