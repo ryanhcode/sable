@@ -42,7 +42,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build
-        run: ./gradlew ${{ matrix.loader }}build
+        run: ./gradlew ${{ matrix.loader }}:build
 
       - name: Run Game Tests
         if: matrix.loader == 'neoforge'
