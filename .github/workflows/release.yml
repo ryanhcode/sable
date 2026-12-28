@@ -11,7 +11,7 @@ on:
           - beta
           - alpha
       dry_run:
-        description: "Do everything but publish"
+        description: "Dry run (log instead of publishing/posting publicly)"
         type: boolean
         default: false
       publish_modrinth:
