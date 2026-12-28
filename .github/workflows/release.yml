@@ -15,11 +15,11 @@ on:
         type: boolean
         default: false
       publish_modrinth:
-        description: "If the release should be published to Modrinth"
+        description: "Publish to Modrinth"
         type: boolean
         default: true
       publish_curseforge:
-        description: "If the release should be published to CurseForge"
+        description: "Publish to CurseForge"
         type: boolean
         default: true
 
