@@ -1,7 +1,6 @@
 import net.fabricmc.loom.task.RemapJarTask
 
 plugins {
-    id 'me.modmuss50.mod-publish-plugin'
     id 'net.fabricmc.fabric-loom-remap'
     id 'multiloader-loader'
 }

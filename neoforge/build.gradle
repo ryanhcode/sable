@@ -1,5 +1,4 @@
 plugins {
-    id 'me.modmuss50.mod-publish-plugin'
     id 'multiloader-loader'
     id 'net.neoforged.moddev'
 }
