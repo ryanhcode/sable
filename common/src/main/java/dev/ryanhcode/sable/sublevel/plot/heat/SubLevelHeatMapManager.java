@@ -133,9 +133,7 @@ public class SubLevelHeatMapManager {
                                 if (currentIndex != otherIndex) {
                                     // two different floodfills have collided, sacrifice the index mapping of the other one.
 
-                                    // Redirect every index that resolves to the other flood, not only the one stored at p2.
-                                    // Blocks of that flood can carry an older index that already pointed to it, and would
-                                    // otherwise stay behind and be split off as their own sub-level.
+                                    // Redirect every index that resolves to the other flood to catch older indexes.
                                     for (int i = 0; i < this.splitIndexMap.size(); i++) {
                                         if (this.splitIndexMap.getInt(i) == otherIndex) {
                                             this.splitIndexMap.set(i, currentIndex);
@@ -203,9 +201,7 @@ public class SubLevelHeatMapManager {
     }
 
     private void split() {
-        // A position can be cleared into a flood and then become air before the split runs.
-        // Counting it would make a group look bigger than the blocks it still has,
-        // so the whole-sublevel checks below fail against solidCount and the whole sublevel gets remade
+        // Catch positions that become air before the split
         final BlockPos.MutableBlockPos temp = new BlockPos.MutableBlockPos();
         for (final Iterator<Long> it = this.subLevelSplits.keySet().iterator(); it.hasNext(); ) {
             if (!this.isSolidAt(temp.set(it.next()))) {
@@ -281,8 +277,7 @@ public class SubLevelHeatMapManager {
 
         blocks.forEach(this::heatMapRemove);
 
-        // Only the heat is rebuilt, the blocks stay, so keep the count. The groups split off after this
-        // still subtract their blocks when they move out, so resetting it here would count them out twice.
+        // Stash the count as only the heat is rebuilt; groups split later subtract when they move
         final int solidCount = this.solidCount;
         blocks.forEach(this::onSolidAdded);
         this.solidCount = solidCount;
