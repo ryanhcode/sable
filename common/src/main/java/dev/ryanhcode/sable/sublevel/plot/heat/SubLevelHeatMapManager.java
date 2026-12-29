@@ -131,8 +131,14 @@ public class SubLevelHeatMapManager {
                             if (this.subLevelSplits.containsKey(p2.asLong())) {
                                 final int otherIndex = this.splitIndexMap.getInt(this.subLevelSplits.get(p2.asLong()));
                                 if (currentIndex != otherIndex) {
-                                    // two different floodfills have collided, sacrifice the index mapping of the other one
-                                    this.splitIndexMap.set(this.subLevelSplits.get(p2.asLong()), currentIndex);
+                                    // two different floodfills have collided, sacrifice the index mapping of the other one.
+
+                                    // Redirect every index that resolves to the other flood to catch older indexes.
+                                    for (int i = 0; i < this.splitIndexMap.size(); i++) {
+                                        if (this.splitIndexMap.getInt(i) == otherIndex) {
+                                            this.splitIndexMap.set(i, currentIndex);
+                                        }
+                                    }
                                 }
                             }
                             if (this.heatMapContains(p2)) {
@@ -195,6 +201,14 @@ public class SubLevelHeatMapManager {
     }
 
     private void split() {
+        // Catch positions that become air before the split
+        final BlockPos.MutableBlockPos temp = new BlockPos.MutableBlockPos();
+        for (final Iterator<Long> it = this.subLevelSplits.keySet().iterator(); it.hasNext(); ) {
+            if (!this.isSolidAt(temp.set(it.next()))) {
+                it.remove();
+            }
+        }
+
         final Int2ObjectMap<List<BlockPos>> newSubLevelBlocks = new Int2ObjectOpenHashMap<>();
         for (final long l : this.subLevelSplits.keySet()) {
             final int splitIndex = this.splitIndexMap.get(this.subLevelSplits.get(l));
@@ -256,14 +270,17 @@ public class SubLevelHeatMapManager {
 
         this.initialized = false;
         this.splitComplete = false;
-        this.solidCount = 0;
 
         this.newStarts.clear();
         this.floodfill.clear();
         this.removed.clear();
 
         blocks.forEach(this::heatMapRemove);
+
+        // Stash the count as only the heat is rebuilt; groups split later subtract when they move
+        final int solidCount = this.solidCount;
         blocks.forEach(this::onSolidAdded);
+        this.solidCount = solidCount;
     }
 
     private boolean isSolidAt(final BlockPos blockPos) {
